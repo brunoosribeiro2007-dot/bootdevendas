@@ -78,134 +78,293 @@ const formatShopeePrice = (value) => {
   return value.toFixed(2).replace('.', ',');
 };
 
+const MAX_SHORTLINK_CACHE = 500;
+const SHORTLINK_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const PORTAL_COOLDOWN_MS = 10 * 60 * 1000;
+const ML_BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+
+const shortLinkCache = new Map();
+let portalCsrfCooldownUntil = 0;
+
+/**
+ * Garante URL estrita com protocolo http/https ou retorna null.
+ */
+const parseSafeHttpUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+};
+
+/**
+ * Verifica se a URL é um shortlink oficial do Programa de Afiliados do Mercado Livre (meli.la).
+ */
+const isMeliLaUrl = (rawUrl) => {
+  const parsed = parseSafeHttpUrl(rawUrl);
+  if (!parsed) return false;
+  if (parsed.hostname.toLowerCase() !== 'meli.la') return false;
+  return /^\/[A-Za-z0-9_-]{2,}\/?$/.test(parsed.pathname);
+};
+
+/**
+ * Normaliza URL meli.la para HTTPS sem barra final, hash ou query string.
+ */
+const normalizeMeliLaUrl = (rawUrl) => {
+  const parsed = parseSafeHttpUrl(rawUrl);
+  if (!parsed || !isMeliLaUrl(rawUrl)) return null;
+  const code = parsed.pathname.replace(/^\/+|\/+$/g, '');
+  return `https://meli.la/${code}`;
+};
+
+/**
+ * Identifica URLs pertencentes ao domínio do Mercado Livre / Mercado Libre.
+ */
+const isMercadoLivreUrl = (rawUrl) => {
+  const parsed = parseSafeHttpUrl(rawUrl);
+  if (!parsed) return false;
+  const host = parsed.hostname.toLowerCase();
+  return (
+    host === 'meli.la' ||
+    host === 'mercadolivre.com.br' ||
+    host.endsWith('.mercadolivre.com.br') ||
+    host === 'mercadolibre.com' ||
+    host.endsWith('.mercadolibre.com')
+  );
+};
+
+/**
+ * Limpa parâmetros de rastreamento de links do Mercado Livre mantendo URL canônica estável.
+ */
+const normalizeMercadoLivreUrl = (rawUrl) => {
+  const parsed = parseSafeHttpUrl(rawUrl);
+  if (!parsed) return typeof rawUrl === 'string' ? rawUrl.split('?')[0].split('#')[0].trim() : '';
+  parsed.hash = '';
+  parsed.search = '';
+  parsed.protocol = 'https:';
+  return parsed.toString();
+};
+
+const extractMeliLaFromPayload = (data) => {
+  if (!data) return null;
+  const candidates = [];
+
+  if (Array.isArray(data.urls)) {
+    for (const item of data.urls) {
+      if (typeof item === 'string') candidates.push(item);
+      else if (item && typeof item === 'object') {
+        candidates.push(item.short_url, item.shortUrl, item.url);
+      }
+    }
+  }
+  if (typeof data === 'object') {
+    candidates.push(data.short_url, data.shortUrl, data.url);
+  }
+
+  for (const candidate of candidates) {
+    const normalized = normalizeMeliLaUrl(candidate);
+    if (normalized) return normalized;
+  }
+
+  const dataStr = typeof data === 'string' ? data : JSON.stringify(data);
+  const match = dataStr.match(/https?:\/\/meli\.la\/[A-Za-z0-9_-]{2,}/i);
+  return match ? normalizeMeliLaUrl(match[0]) : null;
+};
+
+const getCachedShortLink = (cacheKey) => {
+  const entry = shortLinkCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    shortLinkCache.delete(cacheKey);
+    return null;
+  }
+  return entry.shortUrl;
+};
+
+const setCachedShortLink = (cacheKey, shortUrl) => {
+  if (!shortUrl) return;
+  if (shortLinkCache.size >= MAX_SHORTLINK_CACHE) {
+    const oldestKey = shortLinkCache.keys().next().value;
+    if (oldestKey !== undefined) shortLinkCache.delete(oldestKey);
+  }
+  shortLinkCache.set(cacheKey, {
+    shortUrl,
+    expiresAt: Date.now() + SHORTLINK_CACHE_TTL_MS
+  });
+};
+
 // ──────────────────────────────────────────────────────────────────────────────
 // BLOCO 2: CLASSE PRINCIPAL DE FORMATAÇÃO
 // ──────────────────────────────────────────────────────────────────────────────
 
 class FormatterService {
+  isMeliLaUrl(rawUrl) {
+    return isMeliLaUrl(rawUrl);
+  }
 
-  /**
-   * Gera link de afiliado oficial do Mercado Livre (meli.la) chamando a API interna
-   * com a sessão autenticada por cookies (.ml_cookies.json ou ML_COOKIE_STRING).
-   * 
-   * Fluxo:
-   * 1. Lê e sanitiza cookies da sessão do Mercado Livre.
-   * 2. Extrai ou busca o token CSRF obrigatório.
-   * 3. Dispara POST para /affiliate-program/api/v2/affiliates/createLink.
-   * 4. Retorna a URL encurtada oficial (ex: https://meli.la/...).
-   * 
-   * @param {string} baseLink - Link canônico ou limpo do produto no Mercado Livre.
-   * @param {string} tag - Tag de afiliado configurada.
-   * @returns {Promise<string|null>} Link encurtado oficial ou null se falhar.
-   */
-  async formatLinkViaDirectApi(baseLink, tag) {
-    let cookieHeader = null;
+  normalizeMeliLaUrl(rawUrl) {
+    return normalizeMeliLaUrl(rawUrl);
+  }
+
+  isMercadoLivreUrl(rawUrl) {
+    return isMercadoLivreUrl(rawUrl);
+  }
+
+  normalizeMercadoLivreUrl(rawUrl) {
+    return normalizeMercadoLivreUrl(rawUrl);
+  }
+
+  getCookieSources() {
+    const sources = [];
+    const seen = new Set();
     const cookiesPath = env.mlCookiesPath || path.resolve(process.cwd(), '.ml_cookies.json');
+
+    const pushSource = (label, rawHeader) => {
+      if (!rawHeader || typeof rawHeader !== 'string') return;
+      const sanitized = rawHeader.replace(/[^\x20-\x7E]/g, '').trim();
+      if (!sanitized || seen.has(sanitized)) return;
+      seen.add(sanitized);
+      sources.push({ label, header: sanitized });
+    };
 
     if (fs.existsSync(cookiesPath)) {
       try {
-        const cookies = JSON.parse(fs.readFileSync(cookiesPath, 'utf8'));
-        cookieHeader = cookies.map(c => `${c.name}=${c.value}`).join('; ');
+        const parsed = JSON.parse(fs.readFileSync(cookiesPath, 'utf8'));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const validCookies = parsed.filter(c => c && c.name && c.value !== undefined);
+          if (validCookies.length > 0) {
+            pushSource('arquivo .ml_cookies.json', validCookies.map(c => `${c.name}=${c.value}`).join('; '));
+          }
+        }
       } catch (e) {
         logger.warn('Falha ao ler cookies do arquivo .ml_cookies.json');
       }
     }
 
-    if (!cookieHeader) {
-      cookieHeader = env.mlCookieString;
+    if (env.mlCookieString) {
+      pushSource('env ML_COOKIE_STRING', env.mlCookieString);
     }
 
-    if (!cookieHeader) {
-      logger.debug('Nenhum cookie configurado para API direta de afiliados.');
-      return null;
-    }
+    return sources;
+  }
 
-    // Sanitiza cookie removendo caracteres inválidos para headers HTTP (ASCII 0x20-0x7E)
-    cookieHeader = cookieHeader.replace(/[^\x20-\x7E]/g, '').trim();
+  async fetchPortalCsrf(cookieHeader) {
+    if (Date.now() < portalCsrfCooldownUntil) {
+      return { csrfToken: null, cookieHeader };
+    }
 
     try {
-      // 0. Tenta extrair CSRF direto da string de cookies (evita GET redundante)
-      let csrfFromCookie = null;
-      const csrfCookieMatch = cookieHeader.match(/_csrf=([^;\s]+)/);
-      if (csrfCookieMatch) {
-        csrfFromCookie = csrfCookieMatch[1];
-        logger.info(`CSRF extraído do cookie: ${csrfFromCookie.substring(0, 10)}...`);
-      }
-
-      // 1. Obtém token CSRF consultando o portal de afiliados caso necessário
-      logger.info('Buscando token CSRF na página do programa de afiliados...');
       const portalRes = await axios.get('https://www.mercadolivre.com.br/l/afiliados-home', {
         headers: {
           'Cookie': cookieHeader,
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'User-Agent': ML_BROWSER_UA,
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8'
         },
         timeout: 8000
       });
 
-      const html = portalRes.data;
+      const html = typeof portalRes.data === 'string' ? portalRes.data : '';
       const $ = cheerio.load(html);
 
-      let csrfToken = $('meta[name="csrf-token"]').attr('content') || $('input[name="_csrf"]').val();
-      if (!csrfToken) {
+      let csrfToken = $('meta[name="csrf-token"]').attr('content') || $('input[name="_csrf"]').val() || null;
+      if (!csrfToken && html) {
         const csrfMatch = html.match(/"csrfToken"\s*:\s*"([^"]+)"/) ||
                           html.match(/"csrf"\s*:\s*"([^"]+)"/) ||
                           html.match(/csrf-token"\s*content="([^"]+)"/);
         if (csrfMatch) csrfToken = csrfMatch[1];
       }
 
-      // Concatena novos cookies retornados pelo portal
-      let currentCookieHeader = cookieHeader;
-      if (portalRes.headers['set-cookie']) {
+      let mergedCookieHeader = cookieHeader;
+      if (Array.isArray(portalRes.headers?.['set-cookie']) && portalRes.headers['set-cookie'].length > 0) {
         const newCookies = portalRes.headers['set-cookie'].map(c => c.split(';')[0]).join('; ');
-        currentCookieHeader = `${cookieHeader}; ${newCookies}`;
+        mergedCookieHeader = `${cookieHeader}; ${newCookies}`;
       }
 
-      logger.info(`CSRF Token encontrado: ${csrfToken ? 'SIM' : 'NÃO'}`);
+      if (!csrfToken) {
+        portalCsrfCooldownUntil = Date.now() + PORTAL_COOLDOWN_MS;
+      }
 
-      // 2. Dispara a chamada POST para gerar o link oficial encurtado
-      const apiUrl = env.mlAffiliateApiUrl || 'https://www.mercadolivre.com.br/affiliate-program/api/v2/affiliates/createLink';
-      const payload = { urls: [baseLink], tag };
+      return { csrfToken, cookieHeader: mergedCookieHeader };
+    } catch (e) {
+      const status = e.response?.status;
+      if (status === 401 || status === 403 || status === 429) {
+        portalCsrfCooldownUntil = Date.now() + PORTAL_COOLDOWN_MS;
+      }
+      logger.warn(`⚠️ Falha ao consultar portal de afiliados ML para CSRF (${status || e.message})`);
+      return { csrfToken: null, cookieHeader };
+    }
+  }
+
+  /**
+   * Gera link de afiliado oficial do Mercado Livre (meli.la) chamando a API interna
+   * com a sessão autenticada por cookies (.ml_cookies.json ou ML_COOKIE_STRING).
+   *
+   * @param {string} baseLink - Link canônico ou limpo do produto no Mercado Livre.
+   * @param {string} tag - Tag de afiliado configurada.
+   * @returns {Promise<string|null>} Link encurtado oficial meli.la ou null se falhar.
+   */
+  async formatLinkViaDirectApi(baseLink, tag) {
+    const cookieSources = this.getCookieSources();
+    if (cookieSources.length === 0) {
+      logger.debug('Nenhum cookie configurado para API direta de afiliados.');
+      return null;
+    }
+
+    const apiUrl = env.mlAffiliateApiUrl || 'https://www.mercadolivre.com.br/affiliate-program/api/v2/affiliates/createLink';
+    const cleanTarget = normalizeMercadoLivreUrl(baseLink);
+    const payload = { urls: [cleanTarget], tag };
+
+    const callCreateLink = async (cookieHeader, csrfToken) => {
       const headers = {
-        'Cookie': currentCookieHeader,
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Cookie': cookieHeader,
+        'User-Agent': ML_BROWSER_UA,
         'Content-Type': 'application/json',
         'Accept': 'application/json, text/plain, */*',
         'Origin': 'https://www.mercadolivre.com.br',
         'Referer': 'https://www.mercadolivre.com.br/l/afiliados-home'
       };
+      if (csrfToken) headers['x-csrf-token'] = csrfToken;
 
-      const finalCsrf = csrfToken || csrfFromCookie;
-      if (finalCsrf) {
-        headers['x-csrf-token'] = finalCsrf;
-      }
-
-      logger.info('Enviando requisição POST para a API de afiliados do ML...');
       const apiRes = await axios.post(apiUrl, payload, { headers, timeout: 8000 });
+      return extractMeliLaFromPayload(apiRes.data);
+    };
 
-      // 3. Extrai o link encurtado do payload de resposta
-      if (apiRes.data) {
-        if (apiRes.data.urls && apiRes.data.urls[0]) {
-          const itemRes = apiRes.data.urls[0];
-          if (itemRes.short_url) {
-            logger.info(`✅ API Direta ML: Link encurtado gerado: ${itemRes.short_url}`);
-            return itemRes.short_url;
+    for (const source of cookieSources) {
+      const csrfCookieMatch = source.header.match(/(?:^|;\s*)_csrf=([^;\s]+)/);
+      const csrfFromCookie = csrfCookieMatch ? csrfCookieMatch[1] : null;
+
+      // Tenta primeiro chamada direta com _csrf do cookie (evita GET extra ao portal)
+      if (csrfFromCookie) {
+        try {
+          const shortUrl = await callCreateLink(source.header, csrfFromCookie);
+          if (shortUrl) {
+            logger.info(`✅ API Direta ML (${source.label}): ${shortUrl}`);
+            return shortUrl;
           }
-        }
-
-        const dataStr = JSON.stringify(apiRes.data);
-        const match = dataStr.match(/https?:\/\/meli\.la\/[A-Za-z0-9_-]+/);
-        if (match) {
-          logger.info(`✅ API Direta ML: Link encurtado encontrado via Regex: ${match[0]}`);
-          return match[0];
+        } catch (e) {
+          const status = e.response?.status;
+          logger.debug(`Tentativa direta createLink (${source.label}) retornou ${status || e.message}`);
         }
       }
-    } catch (e) {
-      logger.warn(`⚠️ Falha na geração de link direto via API: ${e.message}`);
-      if (e.response && e.response.data) {
-        logger.warn(`Detalhes do erro da API: ${JSON.stringify(e.response.data)}`);
+
+      // Fallback: busca CSRF atualizado no portal e tenta uma vez
+      const portal = await this.fetchPortalCsrf(source.header);
+      const finalCsrf = portal.csrfToken || csrfFromCookie;
+      try {
+        const shortUrl = await callCreateLink(portal.cookieHeader, finalCsrf);
+        if (shortUrl) {
+          logger.info(`✅ API Direta ML (${source.label} + portal): ${shortUrl}`);
+          return shortUrl;
+        }
+      } catch (e) {
+        const status = e.response?.status;
+        logger.warn(`⚠️ Falha createLink via ${source.label}: ${status || e.message}`);
       }
     }
+
     return null;
   }
 
@@ -283,55 +442,45 @@ class FormatterService {
       return `${baseLink}${trackingParam}`;
     }
 
-    // ─── 2. Rota Mercado Livre ─────────────────────────────────────────────────
-    const tag = env.mlAffiliateTag || 'bv20260330080614';
-    const baseLink = link.split('?')[0].split('#')[0];
-
-    // Estratégia A: API Direta com cookies (mais rápida, autônoma e oficial meli.la)
-    if (process.env.NODE_ENV !== 'test') {
-      const directShortLink = await this.formatLinkViaDirectApi(baseLink, tag);
-      if (directShortLink) return directShortLink;
+    // ─── 2. Rota Mercado Livre (somente link oficial meli.la) ─────────────────
+    if (isMeliLaUrl(link)) {
+      return normalizeMeliLaUrl(link);
     }
 
-    // Estratégia B: Automação Puppeteer (caso ativada)
+    if (!isMercadoLivreUrl(link)) {
+      return String(link).split('#')[0].trim();
+    }
+
+    const baseLink = normalizeMercadoLivreUrl(link);
+    const cached = getCachedShortLink(baseLink);
+    if (cached) return cached;
+
+    const tag = env.mlAffiliateTag || 'bv20260330080614';
+
+    // Estratégia A: API Direta oficial com cookies autenticados (.ml_cookies.json / ML_COOKIE_STRING)
+    const directShortLink = await this.formatLinkViaDirectApi(baseLink, tag);
+    if (directShortLink && isMeliLaUrl(directShortLink)) {
+      setCachedShortLink(baseLink, directShortLink);
+      return directShortLink;
+    }
+
+    // Estratégia B: Automação Puppeteer (se habilitada e fora de ambiente de teste)
     if (env.useMlAffiliateUi && meliUiService && process.env.NODE_ENV !== 'test') {
       try {
         const short = await meliUiService.generateShortLink(baseLink, tag, 60000);
-        if (short && short.includes('meli.la')) return short;
+        const normalized = normalizeMeliLaUrl(short);
+        if (normalized) {
+          setCachedShortLink(baseLink, normalized);
+          return normalized;
+        }
       } catch (e) {
         logger.warn('Geração de shortlink ML via Puppeteer falhou:', e.message);
       }
     }
 
-    // Estratégia C: Tentativa de API de afiliado via URL configurada (se ativada)
-    if (env.useMlAffiliateApi && process.env.NODE_ENV !== 'test') {
-      const apiUrl = env.mlAffiliateApiUrl || 'https://www.mercadolivre.com.br/affiliate-program/api/v2/affiliates/createLink';
-      try {
-        const res = await axios.post(apiUrl, { source: baseLink, tag }, { timeout: 5000 });
-        if (res.data && typeof res.data === 'object') {
-          const strData = JSON.stringify(res.data);
-          const meliMatch = strData.match(/https?:\/\/meli\.la\/[A-Za-z0-9_-]+/);
-          if (meliMatch) return meliMatch[0];
-        }
-      } catch (e) {
-        logger.debug(`Falha ao chamar apiUrl customizada: ${e.message}`);
-      }
-    }
-
-    // Estratégia D: Fallback oficial do Mercado Livre com parâmetro matt_tool (formato limpo)
-    let cleanBaseLink = baseLink;
-    const pMatch = baseLink.match(/\/p\/(MLB\d+)/i) || baseLink.match(/\b(MLB-?\d+)\b/i);
-    if (pMatch) {
-      const id = pMatch[1].replace('-', '');
-      if (pMatch[0].startsWith('/p/')) {
-        cleanBaseLink = `https://www.mercadolivre.com.br/p/${id}`;
-      } else {
-        cleanBaseLink = `https://produto.mercadolivre.com.br/MLB-${id.replace('MLB', '')}`;
-      }
-    }
-    const cleanAffiliateLink = `${cleanBaseLink}?matt_tool=${tag}`;
-    logger.warn('⚠️ FALLBACK: Retornando link oficial do Mercado Livre com tag de afiliado.');
-    return cleanAffiliateLink;
+    // Bloqueio estrito: nunca fazer fallback para ?matt_tool= ou URL sem comissão meli.la
+    logger.error(`❌ Falha ao gerar link oficial meli.la para ${baseLink}. Verifique cookies ML (.ml_cookies.json / ML_COOKIE_STRING).`);
+    return null;
   }
 
   /**
@@ -342,7 +491,14 @@ class FormatterService {
    */
   async generateRawMessage(product, finalLink = null) {
     const link = finalLink || await this.formatLink(product.link);
-    return `Imagem: ${product.imageUrl}\nTítulo: ${product.title}\nValor: R$ ${product.price.toFixed(2)}\nLink: ${link}`;
+    if (!link) {
+      throw new Error('Link de afiliado oficial meli.la indisponível para gerar mensagem.');
+    }
+    if (isMercadoLivreUrl(link) && !isMeliLaUrl(link)) {
+      throw new Error(`Link do Mercado Livre rejeitado por não ser meli.la oficial: ${link}`);
+    }
+    const numericPrice = Number(product.price || 0);
+    return `Imagem: ${product.imageUrl}\nTítulo: ${product.title}\nValor: R$ ${numericPrice.toFixed(2)}\nLink: ${link}`;
   }
 
   /**
@@ -544,6 +700,12 @@ class FormatterService {
    */
   async generateFormattedMessage(product, finalLink = null) {
     const link = finalLink || await this.formatLink(product.link);
+    if (!link) {
+      throw new Error('Link de afiliado oficial meli.la indisponível para gerar mensagem formatada.');
+    }
+    if (isMercadoLivreUrl(link) && !isMeliLaUrl(link)) {
+      throw new Error(`Link do Mercado Livre rejeitado por não ser meli.la oficial: ${link}`);
+    }
     const currentPrice = product.price;
 
     const isShopee = String(product.id || '').startsWith('SP-') ||

@@ -5,7 +5,7 @@ describe('GamerCopywriterService - Dynamic Copywriting Templates', () => {
     title: 'Placa de Vídeo RTX 4060 8GB GDDR6 MSI Ventus 2X Black OC',
     price: 1899.90,
     old_price: 2399.00,
-    link: 'https://www.mercadolivre.com.br/placa-de-video-rtx-4060/p/MLB12345',
+    link: 'https://meli.la/1nUFnSV',
     freeShipping: true,
     coupon: 'GAMER100',
     pixDiscountPercent: 10
@@ -57,9 +57,13 @@ describe('GamerCopywriterService - Dynamic Copywriting Templates', () => {
     expect(tagged).toContain('tag=');
   });
 
-  test('should correctly inject Mercado Livre tag into non-meli.la link', () => {
+  test('should reject non-meli.la Mercado Livre links instead of injecting matt_tool', async () => {
+    const formatterService = require('../src/services/formatter.service');
+    const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValueOnce(null);
     const rawMeli = 'https://produto.mercadolivre.com.br/MLB-12345';
     const tagged = gamerCopywriter.applyAffiliateTag(rawMeli, 'mercadolivre');
-    expect(tagged).toContain('matt_tool=');
+    expect(tagged).toBeNull();
+    await expect(gamerCopywriter.resolveAffiliateLink({ link: rawMeli })).rejects.toThrow(/meli\.la/i);
+    linkSpy.mockRestore();
   });
 });

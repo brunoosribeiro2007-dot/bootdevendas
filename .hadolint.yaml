@@ -1,0 +1,7 @@
+failure-threshold: warning
+ignored:
+  - DL3008 # Permite pacotes Debian minor/patch atualizados no estágio builder
+trustedRegistries:
+  - docker.io
+  - gcr.io
+  - ghcr.io

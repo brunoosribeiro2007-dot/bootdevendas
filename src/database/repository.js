@@ -201,14 +201,17 @@ const enqueueProduct = async (queueItem) => {
     }
 };
 
-const getQueue = async (status) => {
+const getQueue = async (status, limit = 200, offset = 0) => {
+    const safeLimit = Math.min(500, Math.max(1, parseInt(limit, 10) || 200));
+    const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
     let query = 'SELECT q.*, p.title, p.price, p.link, p.coupon, p.old_price, p.discount_percent FROM queue q JOIN products p ON q.product_id = p.id';
-    let params = [];
+    const params = [];
     if (status) {
         query += ' WHERE q.status = ?';
         params.push(status);
     }
-    query += ' ORDER BY q.created_at ASC';
+    query += ' ORDER BY q.created_at ASC LIMIT ? OFFSET ?';
+    params.push(safeLimit, safeOffset);
     return await db.all(query, params);
 };
 
@@ -680,6 +683,22 @@ const countUsers = async () => {
     }
 };
 
+const updateUserEmail = async (currentEmail, newEmail) => {
+    try {
+        const cleanCurrent = String(currentEmail || '').trim().toLowerCase();
+        const cleanNew = String(newEmail || '').trim().toLowerCase();
+        if (!cleanCurrent || !cleanNew) return false;
+        const res = await db.run(
+            "UPDATE users SET email = ?, updated_at = CURRENT_TIMESTAMP WHERE LOWER(email) = ?",
+            [cleanNew, cleanCurrent]
+        );
+        return res.rowCount > 0;
+    } catch (e) {
+        logger.error("[Repository] Erro ao atualizar email/usuário: " + e.message);
+        throw e;
+    }
+};
+
 const purgeSeedProducts = async () => {
     try {
         const seedIds = ['MLB52595849', 'MLB3735233072', 'MLB500', 'MLB3455211591', 'MLB5188426815', '3', 'MLB46220740', 'MLB5333799729'];
@@ -885,6 +904,7 @@ module.exports = {
   purgeObsoleteProductsAndCoupons,
   getUserByEmail,
   saveOrUpdateUser,
+  updateUserEmail,
   countUsers,
   seedInitialProductsIfEmpty,
   seedNicheProductsIfEmpty,

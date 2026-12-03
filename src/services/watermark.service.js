@@ -48,7 +48,7 @@ class WatermarkService {
         logger.info(`[WatermarkService] Selo placeholder criado com sucesso em: ${this.watermarkPath}`);
       }
     } catch (e) {
-      logger.error(`[WatermarkService] Erro ao assegurar marca d'água: ${e.message}`);
+      logger.warn(`[WatermarkService] Aviso ao assegurar marca d'água (continuando sem arquivo local): ${e.message}`);
     }
   }
 

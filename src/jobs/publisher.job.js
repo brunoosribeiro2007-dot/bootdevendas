@@ -195,21 +195,34 @@ Por hoje encerramos nossas ofertas. Amanhã voltamos logo cedo com novos achados
     for (const targetNiche of targetNiches) {
       let item = await repository.getNextApprovedItemByNiche(targetNiche);
 
-      // 🛡️ Filtro de Proteção Estrito: rejeita acessórios enganosos, hardware obsoleto e vazamento entre nichos
-      // Links ML aceitos: meli.la (curto oficial) ou link longo com tag de afiliado matt_tool
-      const isBadMlLink = (lnk) => lnk && (lnk.includes('mercadolivre.com') || lnk.includes('mercadolibre.com')) && !lnk.includes('meli.la') && !lnk.includes('matt_tool=');
-      while (item && (
-        isDeceptiveAccessory(item) || 
-        isObsoleteHardware(item) || 
-        !isProductMatchingNiche(item, targetNiche) ||
-        isBadMlLink(item.link)
-      )) {
-        let reason = 'acessório/suporte em vez de produto principal';
-        if (isObsoleteHardware(item)) reason = 'hardware antigo/obsoleto';
-        else if (!isProductMatchingNiche(item, targetNiche)) reason = `incompatível com o nicho ${targetNiche}`;
-        else if (isBadMlLink(item.link)) reason = 'link ML inválido (sem meli.la nem tag de afiliado)';
+      // 🛡️ Filtro de Proteção Estrito: rejeita acessórios enganosos, hardware obsoleto, vazamento entre nichos
+      // e itens do Mercado Livre sem link oficial meli.la (tenta converter caso legado)
+      const isMlProductItem = (it) =>
+        formatterService.isMercadoLivreUrl(it?.link) ||
+        formatterService.isMercadoLivreUrl(it?.original_link) ||
+        /^MLB/i.test(String(it?.product_id || ''));
 
-        logger.warn(`🚫 [PublisherJob] Rejeitando produto da fila ID ${item.id} ("${item.title}") por: ${reason}.`);
+      const ensureValidItemLink = async (it) => {
+        if (!it || !isMlProductItem(it)) return true;
+        if (formatterService.isMeliLaUrl(it.link)) return true;
+        const converted = await formatterService.formatLink(it.original_link || it.link);
+        if (formatterService.isMeliLaUrl(converted)) {
+          it.link = converted;
+          return true;
+        }
+        return false;
+      };
+
+      while (item) {
+        let rejectReason = null;
+        if (isDeceptiveAccessory(item)) rejectReason = 'acessório/suporte em vez de produto principal';
+        else if (isObsoleteHardware(item)) rejectReason = 'hardware antigo/obsoleto';
+        else if (!isProductMatchingNiche(item, targetNiche)) rejectReason = `incompatível com o nicho ${targetNiche}`;
+        else if (!(await ensureValidItemLink(item))) rejectReason = 'link ML inválido (exige meli.la oficial para comissão)';
+
+        if (!rejectReason) break;
+
+        logger.warn(`🚫 [PublisherJob] Rejeitando produto da fila ID ${item.id} ("${item.title}") por: ${rejectReason}.`);
         await repository.deleteProductAndQueueItem(item.product_id, item.description);
         item = await repository.getNextApprovedItemByNiche(targetNiche);
       }
@@ -234,6 +247,9 @@ Por hoje encerramos nossas ofertas. Amanhã voltamos logo cedo com novos achados
               const gamerCopywriter = require('../services/gamerCopywriter.service');
               item.formatted_message = await gamerCopywriter.formatForWhatsApp(item, item.link);
             } catch (gamerErr) {
+              if (isMlProductItem(item) && !formatterService.isMeliLaUrl(item.link)) {
+                throw gamerErr;
+              }
               logger.warn(`[PublisherJob] Falha no copywriter gamer (${gamerErr.message}). Usando fallback padrão.`);
               item.formatted_message = await formatterService.generateFormattedMessage(item, item.link);
             }

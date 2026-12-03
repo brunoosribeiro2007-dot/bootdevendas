@@ -16,6 +16,7 @@ const logger = require('../config/logger');
 const promoParser = require('./promoParser.service');
 const watermarkService = require('./watermark.service');
 const affiliateConverter = require('./affiliateConverter.service');
+const formatterService = require('./formatter.service');
 const postFormatter = require('./postFormatter.service');
 const whatsappPublisher = require('../publishers/whatsapp.publisher');
 
@@ -32,8 +33,11 @@ class WhatsappSenderService {
     logger.info('[WhatsappSender] Iniciando geração de preview de promoção...');
     const resolved = await this.resolvePromotionData(input);
 
-    // 1. Gera link de afiliado oficial
+    // 1. Gera link de afiliado oficial (exige meli.la)
     const affiliateLink = await affiliateConverter.convertToAffiliateLink(resolved.cleanUrl);
+    if (!formatterService.isMeliLaUrl(affiliateLink)) {
+      throw new Error('Link oficial meli.la não gerado. Pré-visualização bloqueada para evitar envio sem comissão.');
+    }
 
     // 2. Formata a legenda completa
     const caption = await postFormatter.formatPost({
@@ -84,6 +88,9 @@ class WhatsappSenderService {
 
       // 2. Converte a URL canônica para o link de afiliado oficial meli.la
       const affiliateLink = await affiliateConverter.convertToAffiliateLink(resolved.cleanUrl);
+      if (!formatterService.isMeliLaUrl(affiliateLink)) {
+        throw new Error('Link oficial meli.la não gerado. Disparo bloqueado para evitar envio sem comissão.');
+      }
 
       // 3. Monta a legenda oficial
       const caption = await postFormatter.formatPost({

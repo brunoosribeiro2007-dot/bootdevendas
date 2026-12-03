@@ -5,6 +5,13 @@ const tokenManager = require('./tokenManager');
 const repository = require('../database/repository');
 const logger = require('../config/logger');
 
+const escapeHtml = (value) => String(value || '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
 /**
  * ==============================================================================
  * ROTAS DE AUTENTICAÇÃO OAUTH 2.0 (MERCADO LIVRE)
@@ -24,13 +31,14 @@ router.get('/callback', async (req, res) => {
 
   if (error) {
     logger.warn(`[AuthRoutes] Autorização negada: ${error} - ${error_description || ''}`);
+    const safeReason = escapeHtml(error_description || error);
     return res.status(400).send(`
       <!DOCTYPE html>
       <html lang="pt-BR">
       <head><meta charset="utf-8"><title>Autorização Não Concedida</title></head>
       <body style="font-family:sans-serif; text-align:center; padding-top:50px; background:#0f172a; color:#f8fafc;">
         <h2 style="color:#ef4444;">❌ Autorização Não Concedida</h2>
-        <p>Motivo: ${error_description || error}</p>
+        <p>Motivo: ${safeReason}</p>
         <p><a href="/auth/login" style="color:#38bdf8;">Tentar novamente</a></p>
       </body>
       </html>
@@ -67,7 +75,7 @@ router.get('/callback', async (req, res) => {
       <head><meta charset="utf-8"><title>Erro na Autenticação</title></head>
       <body style="font-family:sans-serif; text-align:center; padding-top:50px; background:#0f172a; color:#f8fafc;">
         <h2 style="color:#ef4444;">❌ Falha na Troca de Tokens</h2>
-        <p>${err.message}</p>
+        <p>${escapeHtml(err.message)}</p>
         <p><a href="/auth/login" style="color:#38bdf8;">Tentar novamente</a></p>
       </body>
       </html>

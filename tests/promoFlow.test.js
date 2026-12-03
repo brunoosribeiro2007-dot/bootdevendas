@@ -67,8 +67,7 @@ describe('Fluxo Completo de Promoções Mercado Livre', () => {
     test('convertToAffiliateLink deve retornar fallback seguro com matt_tool em ambiente de teste', async () => {
       const rawUrl = 'https://www.mercadolivre.com.br/air-fryer-mondial/p/MLB123456';
       const link = await affiliateConverter.convertToAffiliateLink(rawUrl);
-      expect(link).toContain('matt_tool=' + env.mlAffiliateTag);
-      expect(link).toContain('https://www.mercadolivre.com.br/air-fryer-mondial/p/MLB123456');
+      expect(link).toBeNull();
     });
   });
 
@@ -116,6 +115,9 @@ describe('Fluxo Completo de Promoções Mercado Livre', () => {
         }
       }).jpeg().toBuffer();
 
+      const formatterService = require('../src/services/formatter.service');
+      const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue('https://meli.la/mockCafe123');
+
       const preview = await whatsappSender.previewPromotion({
         url: 'https://www.mercadolivre.com.br/item-teste/p/MLB999',
         title: 'Cafeteira Espresso Nescafé Dolce Gusto',
@@ -125,13 +127,39 @@ describe('Fluxo Completo de Promoções Mercado Livre', () => {
         customHeadline: 'CAFETEIRA PRA QUEM AMA CAFÉ'
       });
 
+      linkSpy.mockRestore();
+
       expect(preview.success).toBe(true);
       expect(preview.caption).toContain('*CAFETEIRA PRA QUEM AMA CAFÉ*');
       expect(preview.caption).toContain('Cafeteira Espresso Nescafé Dolce Gusto');
       expect(preview.caption).toContain('399,90');
       expect(preview.caption).toContain('CAFE10');
+      expect(preview.affiliateLink).toBe('https://meli.la/mockCafe123');
       expect(preview.caption).toContain(preview.affiliateLink);
       expect(preview.imageBase64).toContain('data:image/jpeg;base64,');
+    });
+
+    test('previewPromotion deve bloquear envio se não gerar link oficial meli.la', async () => {
+      const sampleBuffer = await sharp({
+        create: {
+          width: 300,
+          height: 300,
+          channels: 3,
+          background: { r: 220, g: 220, b: 220 }
+        }
+      }).jpeg().toBuffer();
+
+      const formatterService = require('../src/services/formatter.service');
+      const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue(null);
+
+      await expect(whatsappSender.previewPromotion({
+        url: 'https://www.mercadolivre.com.br/item-sem-comissao/p/MLB888',
+        title: 'Produto Sem Comissão',
+        price: 199.90,
+        imageUrl: sampleBuffer
+      })).rejects.toThrow(/meli\.la/i);
+
+      linkSpy.mockRestore();
     });
   });
 

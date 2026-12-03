@@ -13,14 +13,11 @@
 
 const axios = require('axios');
 const cheerio = require('cheerio');
-const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../config/logger');
 const env = require('../config/env');
 const repository = require('../database/repository');
-
-const httpsAgent = new https.Agent({ rejectUnauthorized: false });
 
 /**
  * Cache em memória de cupons do dia.
@@ -247,7 +244,6 @@ async function fetchFromApi() {
   try {
     const res = await axios.get('https://api.mercadolibre.com/sites/MLB/search?tag=best_seller&has_discount=true&limit=50&sort=relevance', {
       headers: baseHeaders,
-      httpsAgent,
       timeout: 8000
     });
 
@@ -276,7 +272,6 @@ async function fetchFromApi() {
   try {
     const res2 = await axios.get('https://api.mercadolibre.com/sites/MLB/promotions?type=coupon', {
       headers: baseHeaders,
-      httpsAgent,
       timeout: 8000
     });
 
@@ -352,7 +347,6 @@ async function fetchFromHtml() {
     try {
       const res = await axios.get(url, {
         headers,
-        httpsAgent,
         timeout: 10000,
         validateStatus: (status) => status >= 200 && status < 400
       });

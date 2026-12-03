@@ -1,1522 +1,1939 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ML Affiliate Bot | Painel de Controle</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #060913;
-            --panel-bg: rgba(13, 20, 37, 0.45);
-            --border-glow: rgba(14, 165, 233, 0.15);
-            --primary: #0ea5e9;
-            --primary-hover: #0284c7;
-            --primary-glow: rgba(14, 165, 233, 0.35);
-            --secondary: #6366f1;
-            --secondary-hover: #4f46e5;
-            --secondary-glow: rgba(99, 102, 241, 0.25);
-            --accent-success: #10b981;
-            --accent-warn: #f59e0b;
-            --accent-danger: #ef4444;
-            --text-main: #f8fafc;
-            --text-muted: #64748b;
-            --border-light: rgba(255, 255, 255, 0.05);
-            --border-hover: rgba(255, 255, 255, 0.12);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--bg-color);
-            background-image: 
-                radial-gradient(circle at 10% 15%, rgba(14, 165, 233, 0.07) 0%, transparent 45%),
-                radial-gradient(circle at 85% 80%, rgba(99, 102, 241, 0.07) 0%, transparent 45%);
-            color: var(--text-main);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow-x: hidden;
-        }
-
-        .container {
-            max-width: 1200px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 40px 20px;
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 32px;
-        }
-
-        /* Header */
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 24px;
-            border-bottom: 1px solid var(--border-light);
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-
-        .brand h1 {
-            font-size: 2rem;
-            font-weight: 800;
-            letter-spacing: -1px;
-            background: linear-gradient(135deg, #fff 40%, #c2f3fc 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .brand h1 span {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .global-status {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: rgba(255, 255, 255, 0.02);
-            padding: 8px 18px;
-            border-radius: 99px;
-            border: 1px solid var(--border-light);
-        }
-
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: var(--text-muted);
-            position: relative;
-        }
-
-        .status-dot.online {
-            background-color: var(--accent-success);
-            box-shadow: 0 0 10px var(--accent-success);
-        }
-
-        .status-dot.online::after {
-            content: '';
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            top: 0;
-            left: 0;
-            border-radius: 50%;
-            background-color: var(--accent-success);
-            animation: pulse 1.8s infinite;
-        }
-
-        @keyframes pulse {
-            0% { transform: scale(1); opacity: 0.8; }
-            100% { transform: scale(2.8); opacity: 0; }
-        }
-
-        .status-text {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: var(--text-main);
-        }
-
-        /* Grid Layout */
-        .grid {
-            display: grid;
-            grid-template-columns: 1.3fr 0.7fr;
-            gap: 32px;
-        }
-
-        @media (max-width: 968px) {
-            .grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* Card styles */
-        .card {
-            background: var(--panel-bg);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid var(--border-light);
-            border-radius: 24px;
-            padding: 30px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .card:hover {
-            border-color: rgba(255, 255, 255, 0.1);
-            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
-        }
-
-        .card-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--text-main);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .card-title svg {
-            width: 20px;
-            height: 20px;
-            color: var(--primary);
-        }
-
-        /* Terminal Window */
-        .terminal {
-            background: #04060d;
-            border: 1px solid rgba(255, 255, 255, 0.03);
-            border-radius: 18px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            height: 400px;
-            box-shadow: inset 0 0 20px rgba(0,0,0,0.7);
-        }
-
-        .terminal-header {
-            background: rgba(255, 255, 255, 0.02);
-            padding: 12px 18px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .terminal-buttons {
-            display: flex;
-            gap: 8px;
-        }
-
-        .terminal-btn {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-        }
-
-        .terminal-btn-close { background-color: var(--accent-danger); }
-        .terminal-btn-min { background-color: var(--accent-warn); }
-        .terminal-btn-max { background-color: var(--accent-success); }
-
-        .terminal-title {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-        }
-
-        .terminal-body {
-            flex-grow: 1;
-            padding: 20px;
-            overflow-y: auto;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.82rem;
-            line-height: 1.6;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        /* Scrollbars */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 99px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.15);
-        }
-
-        .log-entry {
-            display: flex;
-            gap: 10px;
-            padding: 4px 8px;
-            border-radius: 6px;
-            word-break: break-all;
-        }
-
-        .log-time {
-            color: #4b5563;
-            flex-shrink: 0;
-            font-weight: 500;
-        }
-
-        .log-content {
-            color: #e2e8f0;
-        }
-
-        .log-success { background: rgba(16, 185, 129, 0.04); }
-        .log-success .log-content { color: #34d399; }
-        .log-warn { background: rgba(245, 158, 11, 0.04); }
-        .log-warn .log-content { color: #fbbf24; }
-        .log-error { background: rgba(239, 68, 68, 0.04); }
-        .log-error .log-content { color: #f87171; }
-        .log-wait { background: rgba(14, 165, 233, 0.04); }
-        .log-wait .log-content { color: #38bdf8; }
-        .log-empty { color: var(--text-muted); text-align: center; justify-content: center; padding: 40px 0; }
-
-        /* Connection Panels */
-        .conn-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 280px;
-            background: rgba(0, 0, 0, 0.15);
-            border-radius: 18px;
-            border: 1px solid rgba(255, 255, 255, 0.02);
-            padding: 24px;
-            text-align: center;
-            width: 100%;
-        }
-
-        .connected-state {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 16px;
-        }
-
-        .success-icon {
-            width: 64px;
-            height: 64px;
-            border-radius: 50%;
-            background: rgba(16, 185, 129, 0.1);
-            border: 2px solid var(--accent-success);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--accent-success);
-            font-size: 2rem;
-            box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
-            animation: bounceIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-
-        @keyframes bounceIn {
-            0% { transform: scale(0.3); opacity: 0; }
-            50% { transform: scale(1.05); opacity: 0.8; }
-            70% { transform: scale(0.9); opacity: 0.9; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-
-        .connected-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--accent-success);
-        }
-
-        .connected-subtitle {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-        }
-
-        .qr-state {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            width: 100%;
-        }
-
-        .qr-container-relative {
-            position: relative;
-            background: white;
-            padding: 12px;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            max-width: 240px;
-            width: 100%;
-        }
-
-        .qr-image {
-            width: 100%;
-            height: auto;
-            border-radius: 12px;
-            display: block;
-        }
-
-        .scanline {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 4px;
-            background: linear-gradient(to bottom, rgba(14, 165, 233, 0), var(--primary), rgba(14, 165, 233, 0));
-            animation: scan 3s linear infinite;
-        }
-
-        @keyframes scan {
-            0% { top: 0%; }
-            50% { top: 100%; }
-            100% { top: 0%; }
-        }
-
-        .qr-instruction {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            max-width: 280px;
-        }
-
-        .pairing-state {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 16px;
-            width: 100%;
-        }
-
-        .pairing-instruction {
-            font-size: 0.9rem;
-            color: var(--text-muted);
-        }
-
-        .pairing-code {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 2rem;
-            letter-spacing: 6px;
-            font-weight: 800;
-            color: var(--primary);
-            background: rgba(14, 165, 233, 0.05);
-            border: 2px dashed rgba(14, 165, 233, 0.35);
-            padding: 14px 24px;
-            border-radius: 16px;
-            text-shadow: 0 0 10px rgba(14, 165, 233, 0.25);
-            margin: 8px 0;
-        }
-
-        .pairing-path {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            max-width: 250px;
-        }
-
-        .loading-state {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 16px;
-        }
-
-        .spinner {
-            width: 32px;
-            height: 32px;
-            border: 3px solid rgba(14, 165, 233, 0.1);
-            border-top: 3px solid var(--primary);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        /* Forms & Inputs */
-        .pairing-form {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .input-group {
-            position: relative;
-            width: 100%;
-        }
-
-        input {
-            width: 100%;
-            padding: 14px 18px;
-            border-radius: 14px;
-            border: 1px solid var(--border-light);
-            background: rgba(0, 0, 0, 0.25);
-            color: white;
-            font-family: inherit;
-            font-size: 0.9rem;
-        }
-
-        input:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 15px rgba(14, 165, 233, 0.12);
-            background: rgba(0, 0, 0, 0.35);
-        }
-
-        /* Buttons styling */
-        .btn {
-            width: 100%;
-            padding: 14px;
-            border-radius: 14px;
-            border: none;
-            font-weight: 600;
-            font-size: 0.9rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            text-decoration: none;
-            color: white;
-            font-family: inherit;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            box-shadow: 0 4px 15px var(--primary-glow);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px var(--primary-glow);
-            filter: brightness(1.15);
-        }
-
-        .btn-primary:active {
-            transform: translateY(0);
-        }
-
-        .btn-outline {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid var(--border-light);
-        }
-
-        .btn-outline:hover {
-            background: rgba(255, 255, 255, 0.05);
-            border-color: rgba(255, 255, 255, 0.2);
-            transform: translateY(-2px);
-        }
-
-        .btn-outline:active {
-            transform: translateY(0);
-        }
-
-        .btn-danger {
-            background: rgba(239, 68, 68, 0.08);
-            border: 1px solid rgba(239, 68, 68, 0.18);
-            color: #ef4444;
-            font-size: 0.8rem;
-            padding: 10px;
-            margin-top: 10px;
-        }
-
-        .btn-danger:hover {
-            background: #ef4444;
-            color: white;
-            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.25);
-        }
-
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none !important;
-            box-shadow: none !important;
-        }
-
-        /* Operating Window Widget */
-        .window-info {
-            background: rgba(14, 165, 233, 0.03);
-            border: 1px dashed rgba(14, 165, 233, 0.2);
-            border-radius: 16px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .window-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .window-title {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--primary);
-            font-weight: 700;
-        }
-
-        .window-badge {
-            background: rgba(16, 185, 129, 0.1);
-            color: var(--accent-success);
-            padding: 2px 8px;
-            border-radius: 99px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            border: 1px solid rgba(16, 185, 129, 0.2);
-        }
-
-        .window-hours {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .window-location {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        /* Action Grid */
-        .action-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-
-        @media (max-width: 480px) {
-            .action-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* Coupon Section Stylings */
-        .coupon-section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .badge {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            padding: 4px 12px;
-            border-radius: 99px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: white;
-            box-shadow: 0 2px 10px rgba(14, 165, 233, 0.15);
-        }
-
-        .coupons-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 20px;
-        }
-
-        .coupon-card {
-            background: rgba(255, 255, 255, 0.015);
-            border: 1px dashed rgba(255, 255, 255, 0.08);
-            border-radius: 18px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .coupon-card::before, .coupon-card::after {
-            content: '';
-            position: absolute;
-            width: 16px;
-            height: 16px;
-            background: var(--bg-color);
-            border-radius: 50%;
-            top: 50%;
-            transform: translateY(-50%);
-        }
-
-        .coupon-card::before { left: -8px; border-right: 1px dashed rgba(255, 255, 255, 0.08); }
-        .coupon-card::after { right: -8px; border-left: 1px dashed rgba(255, 255, 255, 0.08); }
-
-        .coupon-badge-large {
-            font-size: 0.9rem;
-            font-weight: 800;
-            color: var(--primary);
-            background: rgba(14, 165, 233, 0.08);
-            border: 1px solid rgba(14, 165, 233, 0.2);
-            padding: 6px 14px;
-            border-radius: 99px;
-            width: fit-content;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .coupon-products {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            z-index: 1;
-        }
-
-        .coupon-product-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: rgba(0, 0, 0, 0.2);
-            padding: 8px 12px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.02);
-        }
-
-        .coupon-product-img {
-            width: 40px;
-            height: 40px;
-            border-radius: 8px;
-            object-fit: cover;
-            background: rgba(255,255,255,0.04);
-            flex-shrink: 0;
-        }
-
-        .coupon-product-info {
-            flex-grow: 1;
-            min-width: 0;
-        }
-
-        .coupon-product-title {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #cbd5e1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            margin-bottom: 2px;
-        }
-
-        .coupon-product-price {
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: var(--accent-success);
-        }
-
-        .coupon-product-btn {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-light);
-            color: var(--text-main);
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 0.72rem;
-            cursor: pointer;
-            text-decoration: none;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .coupon-product-btn:hover {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: white;
-            box-shadow: 0 4px 10px rgba(14, 165, 233, 0.25);
-        }
-
-        /* Footer */
-        footer {
-            margin-top: 60px;
-            padding-top: 24px;
-            border-top: 1px solid var(--border-light);
-            text-align: center;
-            font-size: 0.8rem;
-            color: var(--text-muted);
-        }
-
-        footer span {
-            color: var(--primary);
-            font-weight: 600;
-        }
-
-        /* ── Cupons do Dia ── */
-        .daily-coupons-card {
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            background: linear-gradient(135deg, rgba(13, 20, 37, 0.6) 0%, rgba(25, 20, 50, 0.4) 100%);
-        }
-
-        .daily-coupons-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-            gap: 14px;
-            margin-top: 16px;
-        }
-
-        .daily-coupon-card {
-            background: rgba(99, 102, 241, 0.06);
-            border: 1px solid rgba(99, 102, 241, 0.18);
-            border-radius: 12px;
-            padding: 16px 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .daily-coupon-card::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, transparent 60%);
-            opacity: 0;
-            transition: opacity 0.2s;
-        }
-
-        .daily-coupon-card:hover {
-            border-color: rgba(99, 102, 241, 0.45);
-            transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.15);
-        }
-
-        .daily-coupon-card:hover::before {
-            opacity: 1;
-        }
-
-        .daily-coupon-card.copied {
-            border-color: var(--accent-success);
-            background: rgba(16, 185, 129, 0.08);
-        }
-
-        .daily-coupon-code {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: var(--secondary);
-            letter-spacing: 1px;
-            word-break: break-all;
-        }
-
-        .daily-coupon-discount {
-            font-size: 0.82rem;
-            color: var(--accent-success);
-            font-weight: 600;
-        }
-
-        .daily-coupon-source {
-            font-size: 0.7rem;
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .daily-coupon-copy-hint {
-            font-size: 0.7rem;
-            color: var(--text-muted);
-            text-align: right;
-            margin-top: auto;
-        }
-
-        .daily-coupon-card.copied .daily-coupon-copy-hint {
-            color: var(--accent-success);
-        }
-
-        .daily-coupon-empty {
-            grid-column: 1/-1;
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            padding: 28px 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .daily-coupon-empty svg {
-            width: 36px;
-            height: 36px;
-            opacity: 0.3;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Affiliate Engine · OfertaLar Painel de Controle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0b0d12;
+      --bg-surface: #12161f;
+      --bg-elevated: #171c27;
+      --bg-terminal: #090b10;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-primary: #f1f4f8;
+      --text-secondary: #98a3b3;
+      --text-muted: #647083;
+      --accent-primary: #36b37e;
+      --accent-primary-hover: #42c98e;
+      --accent-primary-tint: rgba(54, 179, 126, 0.12);
+      --accent-amber: #e2a336;
+      --accent-amber-tint: rgba(226, 163, 54, 0.12);
+      --accent-danger: #d95c5c;
+      --accent-danger-tint: rgba(217, 92, 92, 0.12);
+      --accent-info: #4b8fe2;
+      --accent-info-tint: rgba(75, 143, 226, 0.12);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --font-sans: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: dark;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(54, 179, 126, 0.09), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 90% 0%, rgba(75, 143, 226, 0.07), transparent 55%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .skip-link {
+      position: absolute;
+      top: -48px;
+      left: 16px;
+      z-index: 100;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-primary);
+      color: #06140d;
+      font-weight: 600;
+      text-decoration: none;
+      transition: top 0.15s ease;
+    }
+
+    .skip-link:focus {
+      top: 14px;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 2;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    /* ─── TOPBAR ─────────────────────────────────────────────── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      background: rgba(18, 22, 31, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: var(--accent-primary-tint);
+      border: 1px solid rgba(54, 179, 126, 0.28);
+      color: var(--accent-primary);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-subtitle {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ─── BUTTONS ────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 500;
+      padding: 9px 14px;
+      min-height: 38px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #1d2433;
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible,
+    input:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      min-height: 34px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      border-color: transparent;
+      color: #06140d;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-primary-hover);
+      border-color: transparent;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+    }
+
+    .btn-info {
+      background: var(--accent-info-tint);
+      border-color: rgba(75, 143, 226, 0.3);
+      color: #8cbdf5;
+    }
+
+    .btn-info:hover:not(:disabled) {
+      background: rgba(75, 143, 226, 0.2);
+      border-color: rgba(75, 143, 226, 0.45);
+    }
+
+    .btn-amber {
+      background: var(--accent-amber-tint);
+      border-color: rgba(226, 163, 54, 0.3);
+      color: #f3c46b;
+    }
+
+    .btn-amber:hover:not(:disabled) {
+      background: rgba(226, 163, 54, 0.2);
+      border-color: rgba(226, 163, 54, 0.45);
+    }
+
+    .btn-danger {
+      background: var(--accent-danger-tint);
+      border-color: rgba(217, 92, 92, 0.32);
+      color: #f3a1a1;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(217, 92, 92, 0.22);
+      border-color: rgba(217, 92, 92, 0.5);
+    }
+
+    .btn-ml-connected {
+      background: var(--accent-primary-tint);
+      border-color: rgba(54, 179, 126, 0.35);
+      color: #7cd9af;
+    }
+
+    .btn-ml-disconnected {
+      background: var(--accent-amber-tint);
+      border-color: rgba(226, 163, 54, 0.35);
+      color: #f5c975;
+    }
+
+    .svg-icon {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .spin {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ─── TELEMETRY STRIP ────────────────────────────────────── */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .metric-tile {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .metric-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .metric-main {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .metric-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-sub {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      box-shadow: 0 0 0 3px var(--accent-amber-tint);
+      flex-shrink: 0;
+    }
+
+    .status-dot.connected {
+      background: var(--accent-primary);
+      box-shadow: 0 0 0 3px var(--accent-primary-tint);
+      animation: pulse-green 2.4s infinite;
+    }
+
+    .status-dot.offline {
+      background: var(--accent-danger);
+      box-shadow: 0 0 0 3px var(--accent-danger-tint);
+    }
+
+    @keyframes pulse-green {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(54, 179, 126, 0.16); }
+      50% { box-shadow: 0 0 0 6px rgba(54, 179, 126, 0.04); }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .badge-ok {
+      background: var(--accent-primary-tint);
+      border-color: rgba(54, 179, 126, 0.32);
+      color: #7cd9af;
+    }
+
+    .badge-warn {
+      background: var(--accent-amber-tint);
+      border-color: rgba(226, 163, 54, 0.32);
+      color: #f3c46b;
+    }
+
+    .badge-info {
+      background: var(--accent-info-tint);
+      border-color: rgba(75, 143, 226, 0.32);
+      color: #93c1f5;
+    }
+
+    .badge-danger {
+      background: var(--accent-danger-tint);
+      border-color: rgba(217, 92, 92, 0.32);
+      color: #f3a1a1;
+    }
+
+    /* ─── WORKSPACE ──────────────────────────────────────────── */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--accent-primary);
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .card-desc {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* ─── WHATSAPP CONNECTION ────────────────────────────────── */
+    .connection-box {
+      background: var(--bg-terminal);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .qr-frame {
+      display: inline-flex;
+      padding: 12px;
+      background: #ffffff;
+      border-radius: 12px;
+      margin: 8px auto 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .qr-frame img {
+      display: block;
+      width: 210px;
+      height: 210px;
+    }
+
+    .pairing-code-pill {
+      display: inline-block;
+      margin: 10px 0;
+      padding: 10px 20px;
+      border-radius: var(--radius-md);
+      background: var(--accent-primary-tint);
+      border: 1px dashed rgba(54, 179, 126, 0.48);
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #8ce4bc;
+    }
+
+    .connected-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--accent-primary-tint);
+      border: 1px solid rgba(54, 179, 126, 0.3);
+    }
+
+    .connected-banner h3 {
+      margin: 0;
+      font-size: 0.96rem;
+      color: #93e8c0;
+    }
+
+    .connected-banner p {
+      margin: 3px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .pairing-box {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .input {
+      flex: 1 1 180px;
+      min-width: 0;
+      min-height: 38px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-terminal);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      transition: border-color 0.16s ease;
+    }
+
+    .input-mono {
+      font-family: var(--font-mono);
+      letter-spacing: 0.04em;
+    }
+
+    .input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .field-error {
+      margin: 6px 0 0;
+      min-height: 18px;
+      font-size: 0.78rem;
+      color: #f3a1a1;
+    }
+
+    /* ─── COUPONS ────────────────────────────────────────────── */
+    .coupon-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .coupon-inputs {
+      display: grid;
+      grid-template-columns: 1.2fr 1.2fr;
+      gap: 8px;
+    }
+
+    .coupon-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .coupons-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .coupon-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      background: var(--bg-terminal);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .coupon-item.is-active {
+      border-color: rgba(54, 179, 126, 0.48);
+      background: rgba(54, 179, 126, 0.08);
+    }
+
+    .coupon-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .coupon-code-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .coupon-code {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+    }
+
+    .coupon-rule {
+      margin: 3px 0 0;
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ─── CONTROL GRID ───────────────────────────────────────── */
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .control-btn {
+      justify-content: flex-start;
+      padding: 12px 13px;
+      min-height: 46px;
+      text-align: left;
+    }
+
+    .control-btn span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ─── QUEUE PEEK ─────────────────────────────────────────── */
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .queue-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-terminal);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .queue-row-title {
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 310px;
+    }
+
+    .queue-row-sub {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    /* ─── TERMINAL LOGS ──────────────────────────────────────── */
+    .logs-box {
+      height: 300px;
+      overflow-y: auto;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-terminal);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.6;
+      color: #c2ccd9;
+    }
+
+    .log-line {
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      word-break: break-word;
+    }
+
+    .log-line.is-error { color: #f3a1a1; }
+    .log-line.is-warn { color: #f3c46b; }
+    .log-line.is-ok { color: #7cd9af; }
+
+    /* ─── SKELETON & DESTINATIONS ────────────────────────────── */
+    .skeleton {
+      height: 18px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .dest-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dest-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      max-width: 100%;
+    }
+
+    .dest-pill span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ─── MODALS & TOASTS ────────────────────────────────────── */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(5, 7, 10, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 1.06rem;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      margin: 0 0 18px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group .input {
+      width: 100%;
+    }
+
+    .toast-region {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: min(380px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      animation: toast-in 0.18s ease-out;
+    }
+
+    .toast.is-success { border-left: 3px solid var(--accent-primary); }
+    .toast.is-error { border-left: 3px solid var(--accent-danger); }
+    .toast.is-info { border-left: 3px solid var(--accent-info); }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 1060px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 14px 12px 28px;
+      }
+      .telemetry-grid,
+      .control-grid,
+      .coupon-inputs {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <div class="brand">
-                <h1>Affiliate <span>Engine</span></h1>
-            </div>
-            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <!-- Conexão Mercado Livre OAuth -->
-                <a id="btn-ml-auth" href="/auth/login" title="Verificar conexão oficial com a API do Mercado Livre" style="display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); border-radius: 9999px; color: #fde047; font-size: 0.8rem; font-weight: 700; text-decoration: none; transition: all 0.2s ease;">
-                    <span id="ml-auth-icon">⚡</span>
-                    <span id="ml-auth-text">ML: Conectar</span>
-                </a>
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <a href="#main-content" class="skip-link">Pular para o painel principal</a>
 
-                <div class="global-status">
-                    <div id="status-dot" class="status-dot"></div>
-                    <div id="status-text" class="status-text">Carregando status...</div>
-                </div>
-                <a href="/logout" title="Encerrar sessão de administrador" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 9999px; color: #fca5a5; font-size: 0.8rem; font-weight: 600; text-decoration: none; transition: all 0.2s ease;">
-                    <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                    Sair
-                </a>
-            </div>
-        </header>
-
-        <div class="grid">
-            <!-- Left: Logs and Activities -->
-            <section style="display: flex; flex-direction: column; gap: 32px;">
-                <div class="card">
-                    <div class="card-title">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        Terminal de Atividades
-                    </div>
-                    <div class="terminal">
-                        <div class="terminal-header">
-                            <div class="terminal-buttons">
-                                <div class="terminal-btn terminal-btn-close"></div>
-                                <div class="terminal-btn terminal-btn-min"></div>
-                                <div class="terminal-btn terminal-btn-max"></div>
-                            </div>
-                            <div class="terminal-title">publisher_logs ~ bash</div>
-                        </div>
-                        <div id="logs-container" class="terminal-body">
-                            <div class="log-entry log-empty">
-                                <div class="spinner" style="width:18px; height:18px; border-width:2px; margin-bottom:8px;"></div>
-                                Conectando ao terminal de logs...
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Right: Connection & Quick Actions -->
-            <aside style="display: flex; flex-direction: column; gap: 32px;">
-                <!-- Connection Card -->
-                <div class="card">
-                    <div class="card-title">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
-                        Conexão WhatsApp
-                    </div>
-                    
-                    <div id="connection-card-body" class="conn-box">
-                        <div class="loading-state">
-                            <div class="spinner"></div>
-                            <p>Verificando conexão...</p>
-                        </div>
-                    </div>
-
-                    <div id="pairing-input-section" style="display: none;" class="pairing-section-form">
-                        <form id="pairing-form-el" class="pairing-form">
-                            <input type="text" name="phone" placeholder="Ex: 5569984520192" required>
-                            <button type="submit" class="btn btn-primary">Gerar Código de Pareamento</button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Quick Actions & Window -->
-                <div class="card">
-                    <div class="card-title">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                        Painel de Controle
-                    </div>
-
-                    <div class="window-info">
-                        <div class="window-header">
-                            <span class="window-title">Janela de Disparo</span>
-                            <span id="window-status-badge" class="window-badge">Verificando...</span>
-                        </div>
-                        <span id="window-hours-display" class="window-hours">--:-- às --:--</span>
-                        <div class="window-location">
-                            <svg style="width:12px; height:12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                            Fuso Horário: Porto Velho (AMT/UTC-4)
-                        </div>
-                    </div>
-
-                    <!-- Destination Information Card -->
-                    <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-light); border-radius: 14px; padding: 14px 16px; margin: 12px 0; display: flex; flex-direction: column; gap: 6px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Destino de Publicação</span>
-                            <span id="dest-type-badge" class="badge" style="background: rgba(14, 165, 233, 0.12); color: var(--primary); border: 1px solid var(--border-glow); font-size: 0.68rem; padding: 2px 8px;">Carregando...</span>
-                        </div>
-                        <div id="dest-name-display" style="font-weight: 700; font-size: 0.95rem; color: #fff;">OfertaLar</div>
-                        <div id="dest-id-display" style="font-size: 0.72rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; word-break: break-all;">Aguardando validação do bot...</div>
-                    </div>
-
-                    <div class="action-grid">
-                        <button id="btn-force-capture" onclick="executeAction('/api/capture/force', 'btn-force-capture')" class="btn btn-outline">
-                            🔍 Forçar Captura
-                        </button>
-                        <button id="btn-force-publish" onclick="executeAction('/api/publish/force', 'btn-force-publish')" class="btn btn-outline">
-                            📤 Forçar Envio
-                        </button>
-                        <button id="btn-test-whatsapp" onclick="testWhatsAppSend()" class="btn btn-outline" style="grid-column: 1 / -1; border-color: rgba(14, 165, 233, 0.35); color: var(--primary); font-size: 0.82rem;">
-                            🚀 Testar Envio (Canal e Grupo)
-                        </button>
-                    </div>
-                    
-                    <a href="/api/queue?status=approved" target="_blank" class="btn btn-outline" style="font-size:0.82rem;">
-                        📦 Inspecionar Fila de Aprovados
-                    </a>
-
-                    <button id="btn-clear-db" onclick="clearDatabase()" class="btn btn-outline" style="color: var(--accent-warn); border-color: rgba(245, 158, 11, 0.25); font-size:0.82rem;">
-                        🧹 Limpar Banco e Fila
-                    </button>
-                    
-                    <a href="/whatsapp/reset" class="btn btn-danger" onclick="return confirm('Isso irá desconectar o WhatsApp e limpar a sessão local e externa. Continuar?')">
-                        🛑 Desconectar WhatsApp e Resetar
-                    </a>
-                </div>
-            </aside>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
         </div>
-
-        <!-- Top: Cupons do Dia (fontes externas, cache em memória) -->
-        <div class="card daily-coupons-card">
-            <div class="coupon-section-header">
-                <div class="card-title">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    Cupons do Dia Mercado Livre
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <span id="daily-coupon-count" class="badge">0</span>
-                    <span id="daily-coupon-cache-info" style="font-size:0.75rem; color:var(--text-muted);"></span>
-                    <button id="btn-refresh-daily-coupons" onclick="refreshDailyCoupons()" class="btn btn-outline" style="padding:4px 12px; font-size:0.78rem; height:auto;">
-                        🔄 Atualizar Cupons ML
-                    </button>
-                </div>
-            </div>
-
-            <!-- Controle de Cupom Ativo do Dia -->
-            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; margin: 10px 0 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 0.85rem; color: var(--text-muted);">Cupom Ativo nas Mensagens:</span>
-                    <span id="active-coupon-badge" style="font-weight: 700; color: var(--accent-success); background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 3px 10px; border-radius: 4px; font-size: 0.85rem;">Carregando...</span>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <input type="text" id="input-custom-coupon" placeholder="Ex: MELHORCUPOM" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; color: #fff; text-transform: uppercase; width: 160px;" />
-                    <button onclick="saveActiveCoupon()" class="btn btn-primary" style="padding: 6px 14px; font-size: 0.8rem; height: auto;">Ativar Cupom</button>
-                    <button onclick="resetAutoCoupon()" class="btn btn-outline" style="padding: 6px 10px; font-size: 0.8rem; height: auto;" title="Usar automaticamente o melhor cupom do ML">Automático</button>
-                </div>
-            </div>
-
-            <p style="font-size:0.85rem; color:var(--text-muted); margin-top:-5px;">
-                Cupons coletados diretamente do Mercado Livre. Clique em "Usar este" em qualquer cupom abaixo ou digite seu próprio código.
-            </p>
-            <div id="daily-coupons-list" class="daily-coupons-grid">
-                <p style="grid-column:1/-1; text-align:center; color:var(--text-muted); font-size:0.9rem; padding:20px 0;">
-                    Carregando cupons do dia...
-                </p>
-            </div>
+        <div>
+          <h1 class="brand-title">Affiliate Engine · OfertaLar</h1>
+          <p class="brand-subtitle">Curadoria automática com comissão oficial meli.la &amp; shope.ee</p>
         </div>
+      </div>
 
+      <nav class="topbar-actions" aria-label="Ações da conta e sessão">
+        <a href="/auth/login" id="btn-ml-auth" class="btn btn-sm btn-ml-disconnected">
+          <span id="ml-auth-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+          </span>
+          <span id="ml-auth-text">Conectar ML</span>
+        </a>
 
-        <footer>
-            ML Affiliate Bot &bull; Design premium da equipe <span>Antigravity</span>
-        </footer>
+        <a href="/api/cookies" id="btn-ml-cookies" class="btn btn-sm btn-info" title="Configurar cookies para links meli.la">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>Cookies meli.la</span>
+        </a>
+
+        <button type="button" id="btn-credentials" class="btn btn-sm btn-ghost" title="Alterar credenciais de acesso">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span id="current-user-display">Conta</span>
+        </button>
+
+        <a href="/logout" id="btn-logout" class="btn btn-sm btn-ghost">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Sair</span>
+        </a>
+      </nav>
+    </header>
+
+    <!-- TELEMETRY STRIP -->
+    <section class="telemetry-grid" aria-label="Telemetria em tempo real">
+      <article class="metric-tile">
+        <div class="metric-head">
+          <span class="metric-label">Sessão WhatsApp</span>
+          <span class="badge" id="wa-state-badge">CHECK</span>
+        </div>
+        <div class="metric-main">
+          <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+          <span class="metric-value" id="status-text">Carregando...</span>
+        </div>
+        <div class="metric-sub" id="wa-init-subtext">Sincronizando Baileys</div>
+      </article>
+
+      <article class="metric-tile">
+        <div class="metric-head">
+          <span class="metric-label">Destinos Ativos</span>
+          <span class="badge" id="dest-type-badge">--</span>
+        </div>
+        <div id="dest-name-display" class="dest-pills">
+          <div class="skeleton" style="width: 140px;"></div>
+        </div>
+        <div class="metric-sub" id="dest-id-display">Aguardando resolução</div>
+      </article>
+
+      <article class="metric-tile">
+        <div class="metric-head">
+          <span class="metric-label">Janela de Envio (RO)</span>
+          <span class="badge" id="window-status-badge">--</span>
+        </div>
+        <div class="metric-main">
+          <span class="metric-value" id="window-hours-display">08:00 - 22:00</span>
+        </div>
+        <div class="metric-sub" id="ro-clock-display">Horário local: --:--</div>
+      </article>
+
+      <article class="metric-tile">
+        <div class="metric-head">
+          <span class="metric-label">Fila &amp; Cupom Ativo</span>
+          <span class="badge badge-info" id="queue-count-badge">0 itens</span>
+        </div>
+        <div class="metric-main">
+          <span id="active-coupon-badge" class="badge badge-warn">Modo Automático</span>
+        </div>
+        <div class="metric-sub" id="ml-cookie-health-sub">Links ML restritos a meli.la</div>
+      </article>
+    </section>
+
+    <!-- WORKSPACE -->
+    <main id="main-content" class="workspace-grid">
+      <!-- LEFT COLUMN -->
+      <div class="stack">
+        <!-- WHATSAPP CONNECTION CARD -->
+        <section class="card" aria-labelledby="title-wa">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <div class="card-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <path d="M3 14h7v7H3z" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="card-title" id="title-wa">Conexão WhatsApp</h2>
+                <p class="card-desc">Escaneie o QR Code ou conecte por código numérico de pareamento</p>
+              </div>
+            </div>
+            <button type="button" id="btn-reset-whatsapp" class="btn btn-sm btn-danger">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+              </svg>
+              <span>Reiniciar Sessão</span>
+            </button>
+          </div>
+
+          <div id="connection-card-body" class="connection-box">
+            <div class="skeleton" style="width: 60%; margin: 12px auto;"></div>
+            <div class="skeleton" style="width: 40%; margin: 8px auto;"></div>
+          </div>
+
+          <div id="pairing-input-section" class="pairing-box">
+            <form id="pairing-form-el" novalidate>
+              <label for="pairing-phone-input" class="field-label">Conectar por número (DDD + número com 55)</label>
+              <div class="input-row">
+                <input
+                  type="tel"
+                  id="pairing-phone-input"
+                  name="phone"
+                  class="input input-mono"
+                  placeholder="Ex: 5569999999999"
+                  autocomplete="tel"
+                  required
+                />
+                <button type="submit" id="btn-request-pairing" class="btn btn-primary">
+                  Gerar Código
+                </button>
+              </div>
+              <p id="pairing-error" class="field-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
+        <!-- DAILY COUPONS CARD -->
+        <section class="card" aria-labelledby="title-coupons">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <div class="card-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                  <line x1="7" y1="7" x2="7.01" y2="7" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="card-title" id="title-coupons">
+                  Cupons do Dia
+                  <span id="daily-coupon-count" class="badge badge-info" style="margin-left: 6px;">0</span>
+                </h2>
+                <p class="card-desc" id="daily-coupon-cache-info">Verificando cache diário...</p>
+              </div>
+            </div>
+            <button type="button" id="btn-refresh-daily-coupons" class="btn btn-sm btn-ghost">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <polyline points="1 20 1 14 7 14" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+              <span>Atualizar</span>
+            </button>
+          </div>
+
+          <div class="coupon-toolbar">
+            <div class="coupon-inputs">
+              <input
+                type="text"
+                id="input-custom-coupon"
+                class="input input-mono"
+                placeholder="Código (ex: MELI10)"
+                maxlength="25"
+                aria-label="Código do cupom"
+              />
+              <input
+                type="text"
+                id="input-custom-rule"
+                class="input"
+                placeholder="Regra opcional (ex: Mín R$ 100)"
+                maxlength="120"
+                aria-label="Regra do cupom"
+              />
+            </div>
+            <div class="coupon-btns">
+              <button type="button" id="btn-activate-coupon" class="btn btn-sm btn-primary">
+                Ativar nas Publicações
+              </button>
+              <button type="button" id="btn-save-coupon" class="btn btn-sm btn-info">
+                Salvar no Banco
+              </button>
+              <button type="button" id="btn-clear-coupon" class="btn btn-sm btn-ghost">
+                Modo Automático
+              </button>
+            </div>
+            <p id="coupon-form-error" class="field-error" role="alert" style="margin: 0;"></p>
+          </div>
+
+          <div id="daily-coupons-list" class="coupons-list">
+            <div class="skeleton" style="height: 52px;"></div>
+            <div class="skeleton" style="height: 52px;"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="stack">
+        <!-- CONTROLS CARD -->
+        <section class="card" aria-labelledby="title-controls">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <div class="card-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="card-title" id="title-controls">Controles de Operação</h2>
+                <p class="card-desc">Disparos manuais da fila, convites e manutenção do banco</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-grid">
+            <button type="button" id="btn-force-capture" class="btn control-btn btn-info">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <span>Forçar Captura</span>
+            </button>
+
+            <button type="button" id="btn-force-publish" class="btn control-btn btn-primary">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+              <span>Forçar Publicação</span>
+            </button>
+
+            <button type="button" id="btn-force-invite" class="btn control-btn btn-amber">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="20" y1="8" x2="20" y2="14" />
+                <line x1="23" y1="11" x2="17" y2="11" />
+              </svg>
+              <span>Enviar Convite Agora</span>
+            </button>
+
+            <button type="button" id="btn-test-whatsapp" class="btn control-btn">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              <span>Testar Envio WhatsApp</span>
+            </button>
+
+            <a href="/api/cookies" class="btn control-btn btn-ghost">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+              </svg>
+              <span>Atualizar Cookies ML</span>
+            </a>
+
+            <button type="button" id="btn-clear-db" class="btn control-btn btn-danger">
+              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+              <span>Limpar Fila &amp; Banco</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- QUEUE PREVIEW CARD -->
+        <section class="card" aria-labelledby="title-queue">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <div class="card-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <line x1="8" y1="6" x2="21" y2="6" />
+                  <line x1="8" y1="12" x2="21" y2="12" />
+                  <line x1="8" y1="18" x2="21" y2="18" />
+                  <line x1="3" y1="6" x2="3.01" y2="6" />
+                  <line x1="3" y1="12" x2="3.01" y2="12" />
+                  <line x1="3" y1="18" x2="3.01" y2="18" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="card-title" id="title-queue">Próximos na Fila Aprovada</h2>
+                <p class="card-desc">Amostra em tempo real dos itens prontos para disparo</p>
+              </div>
+            </div>
+            <button type="button" id="btn-refresh-queue" class="btn btn-sm btn-ghost">Atualizar</button>
+          </div>
+
+          <div id="queue-preview-list" class="queue-list">
+            <div class="skeleton" style="height: 44px;"></div>
+            <div class="skeleton" style="height: 44px;"></div>
+          </div>
+        </section>
+
+        <!-- TERMINAL LOGS CARD -->
+        <section class="card" aria-labelledby="title-logs">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <div class="card-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <polyline points="4 17 10 11 4 5" />
+                  <line x1="12" y1="19" x2="20" y2="19" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="card-title" id="title-logs">Logs em Tempo Real</h2>
+                <p class="card-desc">Eventos recentes de captura, geração meli.la e entregas</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="logs-container" class="logs-box" aria-live="polite">
+            <div class="log-line">Carregando stream de eventos...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-panel">
+      <h3 class="modal-title" id="confirm-modal-title">Confirmar ação</h3>
+      <p class="modal-body" id="confirm-modal-message">Tem certeza que deseja prosseguir?</p>
+      <div class="modal-actions">
+        <button type="button" id="btn-confirm-cancel" class="btn btn-ghost">Cancelar</button>
+        <button type="button" id="btn-confirm-ok" class="btn btn-danger">Confirmar</button>
+      </div>
     </div>
+  </div>
 
-    <script>
-        // Controle de auto-scroll para os logs
-        let shouldAutoScroll = true;
-        const logsBody = document.getElementById('logs-container');
-        if (logsBody) {
-            logsBody.addEventListener('scroll', () => {
-                const threshold = 15;
-                const isAtBottom = logsBody.scrollHeight - logsBody.scrollTop - logsBody.clientHeight < threshold;
-                shouldAutoScroll = isAtBottom;
-            });
+  <!-- CREDENTIALS MODAL -->
+  <div id="credentials-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cred-modal-title">
+    <div class="modal-panel">
+      <h3 class="modal-title" id="cred-modal-title">Alterar Credenciais</h3>
+      <p class="modal-body">Atualize o usuário administrador e opcionalmente defina uma nova senha.</p>
+      <form id="credentials-form" novalidate>
+        <div class="form-group">
+          <label for="cred-new-email" class="field-label">Novo usuário ou e-mail</label>
+          <input type="text" id="cred-new-email" class="input" minlength="3" required />
+        </div>
+        <div class="form-group">
+          <label for="cred-new-password" class="field-label">Nova senha (opcional, mínimo 6 caracteres)</label>
+          <input type="password" id="cred-new-password" class="input" minlength="6" autocomplete="new-password" />
+        </div>
+        <div class="form-group">
+          <label for="cred-confirm-password" class="field-label">Confirmar nova senha</label>
+          <input type="password" id="cred-confirm-password" class="input" minlength="6" autocomplete="new-password" />
+        </div>
+        <p id="cred-error" class="field-error" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" id="btn-cred-cancel" class="btn btn-ghost">Cancelar</button>
+          <button type="submit" id="btn-cred-save" class="btn btn-primary">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST REGION -->
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const escapeHtml = (value) => String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+      const el = (id) => document.getElementById(id);
+
+      let pendingConfirmAction = null;
+      let statusInFlight = false;
+      let currentUserEmail = '';
+
+      function showToast(message, variant = 'info') {
+        const region = el('toast-region');
+        if (!region) return;
+        const toast = document.createElement('div');
+        toast.className = `toast is-${variant}`;
+        toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+        region.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 4200);
+      }
+
+      function setButtonBusy(btn, busy, busyLabel) {
+        if (!btn) return;
+        if (busy) {
+          btn.dataset.originalHtml = btn.innerHTML;
+          btn.disabled = true;
+          btn.innerHTML = `<svg class="svg-icon spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>${escapeHtml(busyLabel || 'Processando...')}</span>`;
+        } else {
+          btn.disabled = false;
+          if (btn.dataset.originalHtml) {
+            btn.innerHTML = btn.dataset.originalHtml;
+            delete btn.dataset.originalHtml;
+          }
+        }
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        el('confirm-modal-title').textContent = title;
+        el('confirm-modal-message').textContent = message;
+        pendingConfirmAction = onConfirm;
+        el('confirm-modal').classList.add('open');
+        el('btn-confirm-cancel').focus();
+      }
+
+      function closeConfirmModal() {
+        el('confirm-modal').classList.remove('open');
+        pendingConfirmAction = null;
+      }
+
+      function openCredentialsModal() {
+        el('cred-new-email').value = currentUserEmail || '';
+        el('cred-new-password').value = '';
+        el('cred-confirm-password').value = '';
+        el('cred-error').textContent = '';
+        el('credentials-modal').classList.add('open');
+        el('cred-new-email').focus();
+      }
+
+      function closeCredentialsModal() {
+        el('credentials-modal').classList.remove('open');
+      }
+
+      function updatePortoVelhoWindow(startStr, endStr) {
+        const start = startStr || '08:00';
+        const end = endStr || '22:00';
+        el('window-hours-display').textContent = `${start} - ${end}`;
+
+        try {
+          const parts = new Intl.DateTimeFormat('pt-BR', {
+            timeZone: 'America/Porto_Velho',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).formatToParts(new Date());
+          const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
+          const min = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
+          const nowMins = hour * 60 + min;
+
+          const [sh, sm] = start.split(':').map(n => parseInt(n, 10) || 0);
+          const [eh, em] = end.split(':').map(n => parseInt(n, 10) || 0);
+          const startMins = sh * 60 + sm;
+          const endMins = eh * 60 + em;
+
+          const active = nowMins >= startMins && nowMins < endMins;
+          const badge = el('window-status-badge');
+          badge.textContent = active ? 'ATIVA' : 'PAUSADA';
+          badge.className = `badge ${active ? 'badge-ok' : 'badge-warn'}`;
+
+          el('ro-clock-display').textContent = `Horário RO: ${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        } catch (e) {
+          el('ro-clock-display').textContent = 'Fuso: America/Porto_Velho';
+        }
+      }
+
+      function renderDestinations(destination) {
+        const badge = el('dest-type-badge');
+        const nameBox = el('dest-name-display');
+        const idEl = el('dest-id-display');
+
+        if (!destination) {
+          badge.textContent = '--';
+          badge.className = 'badge badge-warn';
+          nameBox.innerHTML = '<span class="dest-pill"><span>Não configurado</span></span>';
+          idEl.textContent = 'Sem destino ativo';
+          return;
         }
 
-        async function executeAction(url, buttonId) {
-            const btn = document.getElementById(buttonId);
-            if (!btn) return;
-            const originalContent = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = `<span class="spinner" style="width:14px; height:14px; border-width:2px; display:inline-block; margin:0;"></span> Processando...`;
-            
-            try {
-                const res = await fetch(url);
-                const data = await res.json();
-                btn.innerHTML = `✓ Executado!`;
-                btn.style.borderColor = `var(--accent-success)`;
-                btn.style.color = `var(--accent-success)`;
-                
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.innerHTML = originalContent;
-                    btn.style.borderColor = ``;
-                    btn.style.color = ``;
-                }, 2500);
-                
-                if (url.includes('clear')) {
-                    loadCoupons();
-                }
-                updateStatus();
-            } catch (err) {
-                btn.innerHTML = `✗ Erro!`;
-                btn.style.borderColor = `var(--accent-danger)`;
-                btn.style.color = `var(--accent-danger)`;
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.innerHTML = originalContent;
-                    btn.style.borderColor = ``;
-                    btn.style.color = ``;
-                }, 2500);
-            }
+        const typeLabels = {
+          channel: 'CANAL',
+          group: 'GRUPO',
+          multi: 'CANAL + GRUPO',
+          number: 'CONTATO',
+          unknown: 'PENDENTE'
+        };
+        const list = Array.isArray(destination.destinations) ? destination.destinations : [];
+        badge.textContent = typeLabels[destination.type] || String(destination.type || 'DEST').toUpperCase();
+        badge.className = `badge ${list.length > 0 || destination.id ? 'badge-ok' : 'badge-warn'}`;
+
+        if (list.length > 0) {
+          nameBox.innerHTML = list.map((d) => {
+            const kind = d.type === 'channel' ? 'Canal' : (d.type === 'group' ? 'Grupo' : 'Contato');
+            return `<span class="dest-pill" title="${escapeHtml(d.id || '')}"><strong>${kind}:</strong> <span>${escapeHtml(d.name || d.id || 'Sem nome')}</span></span>`;
+          }).join('');
+        } else {
+          nameBox.innerHTML = `<span class="dest-pill"><span>${escapeHtml(destination.name || 'Não definido')}</span></span>`;
         }
 
-        async function clearDatabase() {
-            if (confirm('Isso apagará TODA a fila e histórico de produtos. O bot começará do zero com o novo nicho. Continuar?')) {
-                executeAction('/api/database/clear', 'btn-clear-db');
-            }
+        idEl.textContent = destination.id ? destination.id : 'Aguardando resolução de JID';
+      }
+
+      function renderConnectionBody(data) {
+        const box = el('connection-card-body');
+        const pairingSection = el('pairing-input-section');
+
+        if (data.isReady) {
+          pairingSection.style.display = 'none';
+          box.innerHTML = `
+            <div class="connected-banner">
+              <div>
+                <h3>WhatsApp conectado e pronto</h3>
+                <p>Envios automáticos habilitados dentro da janela programada.</p>
+              </div>
+              <span class="badge badge-ok">ONLINE</span>
+            </div>
+          `;
+          return;
         }
 
-        // ── Cupons do Dia ────────────────────────────────────────────────────
-        async function loadDailyCoupons() {
-            try {
-                const res = await fetch('/api/coupons/daily');
-                const data = await res.json();
+        pairingSection.style.display = 'block';
 
-                const countEl = document.getElementById('daily-coupon-count');
-                const cacheInfoEl = document.getElementById('daily-coupon-cache-info');
-                const activeBadge = document.getElementById('active-coupon-badge');
-                const list = document.getElementById('daily-coupons-list');
-                if (!list) return;
-
-                const coupons = data.coupons || [];
-                if (countEl) countEl.textContent = coupons.length;
-
-                // Atualiza o badge do cupom ativo atual
-                if (activeBadge) {
-                    if (data.activeCoupon) {
-                        activeBadge.textContent = `🏷️ ${data.activeCoupon}`;
-                        activeBadge.style.color = `var(--accent-success)`;
-                        activeBadge.style.background = `rgba(16, 185, 129, 0.15)`;
-                        activeBadge.style.borderColor = `rgba(16, 185, 129, 0.3)`;
-                    } else {
-                        activeBadge.textContent = '🤖 Automático (melhor do ML)';
-                        activeBadge.style.color = `var(--accent-primary)`;
-                        activeBadge.style.background = `rgba(59, 130, 246, 0.15)`;
-                        activeBadge.style.borderColor = `rgba(59, 130, 246, 0.3)`;
-                    }
-                }
-
-                // Info de cache
-                if (cacheInfoEl && data.cacheInfo) {
-                    const ci = data.cacheInfo;
-                    if (ci.lastUpdate) {
-                        const d = new Date(ci.lastUpdate);
-                        const hhmm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-                        cacheInfoEl.textContent = `Atualizado às ${hhmm}${ci.isStale ? ' (desatualizado)' : ''}`;
-                        cacheInfoEl.style.color = ci.isStale ? 'var(--accent-warn)' : 'var(--text-muted)';
-                    } else {
-                        cacheInfoEl.textContent = 'Cache vazio';
-                    }
-                }
-
-                if (coupons.length === 0) {
-                    list.innerHTML = `
-                        <div class="daily-coupon-empty">
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"></path></svg>
-                            <span>Nenhum cupom público encontrado agora.</span>
-                            <span style="font-size:0.78rem;">Clique em "Atualizar Cupons ML" para buscar novamente.</span>
-                        </div>`;
-                    return;
-                }
-
-                const sourceLabels = {
-                    ml_cupons_page: '⭐ Mercado Livre',
-                    api_search: '🔌 API ML',
-                    api_promotions: '📢 Promoções',
-                    html_pill: '🏷️ Anúncio'
-                };
-
-                list.innerHTML = coupons.map((c, idx) => {
-                    const sourceLabel = sourceLabels[c.source] || '📋 Mercado Livre';
-                    const discText = c.discount || c.rule || c.description || ''; const discountHtml = discText ? `<div class="daily-coupon-discount">💸 ${discText}</div>` : '';
-                    const minVal = c.minAmount || c.min_amount || 0; const minHtml = minVal > 0 ? `<div style="font-size: 0.72rem; color: var(--text-muted); margin: 2px 0;">Mín: R$ ${minVal}</div>` : '';
-                    return `
-                        <div class="daily-coupon-card" id="dc-card-${idx}" onclick="copyDailyCoupon('${c.code}', ${idx})" title="Clique para copiar">
-                            <div class="daily-coupon-code">🏷️ ${c.code}</div>
-                            ${discountHtml}
-                            ${minHtml}
-                            <div class="daily-coupon-source">${sourceLabel}</div>
-                            <div style="display:flex; justify-content:center; gap:6px; margin-top:8px;">
-                                <button type="button" class="btn btn-outline" style="padding: 2px 8px; font-size: 0.7rem; height: auto;" onclick="event.stopPropagation(); setActiveCouponFromCard('${c.code}')">⚡ Usar este</button>
-                            </div>
-                            <div class="daily-coupon-copy-hint" style="margin-top:4px;">📋 copiar</div>
-                        </div>`;
-                }).join('');
-
-            } catch(e) {
-                console.error('Erro ao carregar cupons do dia:', e);
-            }
+        if (data.latestPairingCode) {
+          box.innerHTML = `
+            <p style="margin: 0 0 6px; font-size: 0.88rem; color: var(--text-secondary);">
+              No WhatsApp do celular, acesse <strong>Aparelhos conectados &gt; Conectar com número</strong> e digite:
+            </p>
+            <div class="pairing-code-pill">${escapeHtml(data.latestPairingCode)}</div>
+          `;
+          return;
         }
 
-        async function saveActiveCoupon() {
-            const input = document.getElementById('input-custom-coupon');
-            if (!input) return;
-            const code = input.value.trim();
-            if (!code) {
-                alert('Digite o código do cupom para ativar.');
-                return;
-            }
-            try {
-                const res = await fetch('/api/coupons/active', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ coupon: code })
-                });
-                const data = await res.json();
-                input.value = '';
-                await loadDailyCoupons();
-            } catch (err) {
-                console.error('Erro ao ativar cupom:', err);
-            }
+        if (data.qrDataUrl) {
+          box.innerHTML = `
+            <p style="margin: 0 0 8px; font-size: 0.86rem; color: var(--text-secondary);">
+              Aponte a câmera do WhatsApp em <strong>Aparelhos conectados</strong>:
+            </p>
+            <div class="qr-frame">
+              <img src="${escapeHtml(data.qrDataUrl)}" alt="QR Code de pareamento do WhatsApp" />
+            </div>
+          `;
+          return;
         }
 
-        async function resetAutoCoupon() {
-            try {
-                await fetch('/api/coupons/active', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ coupon: '' })
-                });
-                await loadDailyCoupons();
-            } catch (err) {
-                console.error('Erro ao resetar cupom:', err);
-            }
+        box.innerHTML = `
+          <p style="margin: 8px 0; font-size: 0.88rem; color: var(--text-secondary);">
+            ${escapeHtml(data.initStatus || 'Gerando QR Code / inicializando sessão...')}
+          </p>
+        `;
+      }
+
+      function renderMlAuth(mlAuth) {
+        const btn = el('btn-ml-auth');
+        const textEl = el('ml-auth-text');
+        const iconEl = el('ml-auth-icon');
+        if (!btn || !textEl) return;
+
+        if (mlAuth && mlAuth.authenticated) {
+          btn.className = 'btn btn-sm btn-ml-connected';
+          textEl.textContent = mlAuth.nickname ? `ML: ${mlAuth.nickname}` : 'ML Conectado';
+          if (iconEl) {
+            iconEl.innerHTML = '<svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+          }
+        } else {
+          btn.className = 'btn btn-sm btn-ml-disconnected';
+          textEl.textContent = 'Conectar ML';
+        }
+      }
+
+      function renderLogs(logs) {
+        const container = el('logs-container');
+        if (!container) return;
+        const list = Array.isArray(logs) ? logs : [];
+        if (list.length === 0) {
+          container.innerHTML = '<div class="log-line">Nenhum log recente registrado ainda.</div>';
+          return;
         }
 
-        async function setActiveCouponFromCard(code) {
-            try {
-                await fetch('/api/coupons/active', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ coupon: code })
-                });
-                await loadDailyCoupons();
-            } catch (err) {
-                console.error('Erro ao ativar cupom do card:', err);
-            }
+        const wasNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 48;
+        container.innerHTML = list.slice(-120).map((entry) => {
+          const line = typeof entry === 'string' ? entry : JSON.stringify(entry);
+          let cls = 'log-line';
+          if (/erro|falha|❌|critical/i.test(line)) cls += ' is-error';
+          else if (/aviso|warn|⚠️|bloquead|pausad/i.test(line)) cls += ' is-warn';
+          else if (/sucesso|conectado|✅|publicado/i.test(line)) cls += ' is-ok';
+          return `<div class="${cls}">${escapeHtml(line)}</div>`;
+        }).join('');
+
+        if (wasNearBottom) {
+          container.scrollTop = container.scrollHeight;
         }
+      }
 
-        function copyDailyCoupon(code, idx) {
-            navigator.clipboard.writeText(code).then(() => {
-                const card = document.getElementById(`dc-card-${idx}`);
-                if (card) {
-                    card.classList.add('copied');
-                    const hint = card.querySelector('.daily-coupon-copy-hint');
-                    if (hint) hint.textContent = '✅ Copiado!';
-                    setTimeout(() => {
-                        card.classList.remove('copied');
-                        if (hint) hint.textContent = '📋 copiar';
-                    }, 2000);
-                }
-            }).catch(() => {
-                const el = document.createElement('textarea');
-                el.value = code;
-                document.body.appendChild(el);
-                el.select();
-                document.execCommand('copy');
-                document.body.removeChild(el);
-            });
+      async function pollStatus() {
+        if (statusInFlight) return;
+        statusInFlight = true;
+        try {
+          const res = await fetch('/api/status', { headers: { 'Accept': 'application/json' } });
+          if (res.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+          if (!res.ok) return;
+          const data = await res.json();
+
+          if (data.userEmail) {
+            currentUserEmail = data.userEmail;
+            el('current-user-display').textContent = data.userEmail;
+          }
+
+          const dot = el('status-dot');
+          const statusText = el('status-text');
+          const waBadge = el('wa-state-badge');
+          const waSub = el('wa-init-subtext');
+
+          if (data.isReady) {
+            dot.className = 'status-dot connected';
+            statusText.textContent = 'Conectado';
+            waBadge.textContent = 'ONLINE';
+            waBadge.className = 'badge badge-ok';
+            waSub.textContent = 'Sessão Baileys ativa';
+          } else if (data.qrDataUrl || data.latestPairingCode) {
+            dot.className = 'status-dot';
+            statusText.textContent = 'Aguardando Pareamento';
+            waBadge.textContent = 'QR / CÓDIGO';
+            waBadge.className = 'badge badge-warn';
+            waSub.textContent = data.initStatus || 'Aguardando leitura';
+          } else {
+            dot.className = 'status-dot offline';
+            statusText.textContent = data.initStatus || 'Inicializando';
+            waBadge.textContent = 'OFFLINE';
+            waBadge.className = 'badge badge-danger';
+            waSub.textContent = data.initStatus || 'Reconectando cliente';
+          }
+
+          updatePortoVelhoWindow(data.publishStartTime, data.publishEndTime);
+          renderDestinations(data.destination);
+          renderConnectionBody(data);
+          renderMlAuth(data.mlAuth);
+          renderLogs(data.logs);
+        } catch (err) {
+          // Erro transitório de rede durante polling
+        } finally {
+          statusInFlight = false;
         }
+      }
 
-        async function refreshDailyCoupons() {
-            const btn = document.getElementById('btn-refresh-daily-coupons');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<span style="display:inline-block;width:10px;height:10px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.6s linear infinite;"></span> Buscando...';
-            }
-            try {
-                await fetch('/api/coupons/daily/refresh');
-                await new Promise(r => setTimeout(r, 3500));
-                await loadDailyCoupons();
-            } catch(e) {
-                console.error('Erro ao atualizar cupons:', e);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = '🔄 Atualizar Cupons ML';
-                }
-            }
+      function renderActiveCouponBadge(activeCoupon) {
+        const badge = el('active-coupon-badge');
+        if (!badge) return;
+        if (activeCoupon) {
+          badge.textContent = `Cupom: ${activeCoupon}`;
+          badge.className = 'badge badge-ok';
+        } else {
+          badge.textContent = 'Modo Automático';
+          badge.className = 'badge badge-warn';
         }
+      }
 
-        async function updateStatus() {
-            try {
-                const res = await fetch('/api/status');
-                const data = await res.json();
-                
-                // Update connection status dot and text
-                const statusDot = document.getElementById('status-dot');
-                const statusText = document.getElementById('status-text');
-                if (statusDot && statusText) {
-                    if (data.isReady) {
-                        statusDot.className = 'status-dot online';
-                    } else {
-                        statusDot.className = 'status-dot';
-                    }
-                    statusText.textContent = data.initStatus || 'Carregando status...';
-                }
+      async function loadDailyCoupons() {
+        try {
+          const res = await fetch('/api/coupons/daily', { headers: { 'Accept': 'application/json' } });
+          if (!res.ok) return;
+          const data = await res.json();
+          const coupons = Array.isArray(data.coupons) ? data.coupons : [];
 
-                // Atualiza status da autenticação oficial Mercado Livre
-                const mlBtn = document.getElementById('btn-ml-auth');
-                const mlText = document.getElementById('ml-auth-text');
-                const mlIcon = document.getElementById('ml-auth-icon');
-                if (mlBtn && mlText && data.mlAuth) {
-                    if (data.mlAuth.authenticated && !data.mlAuth.isExpired) {
-                        mlBtn.style.background = 'rgba(16, 185, 129, 0.15)';
-                        mlBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
-                        mlBtn.style.color = '#6ee7b7';
-                        if (mlIcon) mlIcon.textContent = '✅';
-                        mlText.textContent = `ML Conectado (${data.mlAuth.minutesRemaining || 0}m)`;
-                        mlBtn.title = `Conectado ao Mercado Livre. Token válido por ${data.mlAuth.minutesRemaining || 0} min (renovação automática ativa).`;
-                        mlBtn.href = '/auth/status';
-                    } else {
-                        mlBtn.style.background = 'rgba(234, 179, 8, 0.15)';
-                        mlBtn.style.borderColor = 'rgba(234, 179, 8, 0.5)';
-                        mlBtn.style.color = '#fde047';
-                        if (mlIcon) mlIcon.textContent = '⚡';
-                        mlText.textContent = 'Conectar Mercado Livre';
-                        mlBtn.title = 'A API do Mercado Livre requer autenticação para buscas. Clique para conectar.';
-                        mlBtn.href = '/auth/login';
-                    }
-                }
-                
-                // Update dynamic operating hours
-                const hoursDisplay = document.getElementById('window-hours-display');
-                const statusBadge = document.getElementById('window-status-badge');
-                if (hoursDisplay && statusBadge) {
-                    hoursDisplay.textContent = `${data.publishStartTime} às ${data.publishEndTime}`;
-                    
-                    const now = new Date();
-                    const currentHour = now.getHours();
-                    const currentMinute = now.getMinutes();
-                    const currentTotal = currentHour * 60 + currentMinute;
-                    
-                    const parseTime = (timeStr) => {
-                        const [h, m] = timeStr.split(':').map(Number);
-                        return (h || 0) * 60 + (m || 0);
-                    };
-                    
-                    const startTotal = parseTime(data.publishStartTime);
-                    const endTotal = parseTime(data.publishEndTime);
-                    
-                    let isWithin = false;
-                    if (startTotal <= endTotal) {
-                        isWithin = currentTotal >= startTotal && currentTotal <= endTotal;
-                    } else {
-                        isWithin = currentTotal >= startTotal || currentTotal <= endTotal;
-                    }
-                    
-                    if (isWithin && data.isReady) {
-                        statusBadge.textContent = 'Ativo';
-                        statusBadge.className = 'window-badge';
-                        statusBadge.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
-                        statusBadge.style.color = 'var(--accent-success)';
-                        statusBadge.style.borderColor = 'rgba(16, 185, 129, 0.2)';
-                    } else {
-                        statusBadge.textContent = 'Pausado';
-                        statusBadge.className = 'window-badge';
-                        statusBadge.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
-                        statusBadge.style.color = 'var(--accent-danger)';
-                        statusBadge.style.borderColor = 'rgba(239, 68, 68, 0.2)';
-                    }
-                }
+          el('daily-coupon-count').textContent = String(coupons.length);
+          renderActiveCouponBadge(data.activeCoupon);
 
-                // Update destination display
-                const destTypeBadge = document.getElementById('dest-type-badge');
-                const destNameDisplay = document.getElementById('dest-name-display');
-                const destIdDisplay = document.getElementById('dest-id-display');
-                if (data.destination) {
-                    const dest = data.destination;
-                    if (destTypeBadge) {
-                        if (dest.destinations && dest.destinations.length > 1) {
-                            destTypeBadge.textContent = '📢 Canal + 👥 Grupo';
-                            destTypeBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-                            destTypeBadge.style.color = 'var(--accent-success)';
-                        } else if (dest.type === 'channel') {
-                            destTypeBadge.textContent = '📢 Canal WhatsApp';
-                            destTypeBadge.style.background = 'rgba(14, 165, 233, 0.15)';
-                            destTypeBadge.style.color = 'var(--primary)';
-                        } else if (dest.type === 'group') {
-                            destTypeBadge.textContent = '👥 Grupo';
-                            destTypeBadge.style.background = 'rgba(99, 102, 241, 0.15)';
-                            destTypeBadge.style.color = 'var(--secondary)';
-                        } else {
-                            destTypeBadge.textContent = '📱 Número Privado';
-                            destTypeBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-                            destTypeBadge.style.color = 'var(--accent-success)';
-                        }
-                    }
-                    if (destNameDisplay) destNameDisplay.textContent = dest.name || 'OfertaLar';
-                    if (destIdDisplay) destIdDisplay.textContent = dest.id ? `ID: ${dest.id}` : 'Resolvendo identificador...';
-                }
+          if (data.cacheInfo && data.cacheInfo.lastFetch) {
+            el('daily-coupon-cache-info').textContent = `Atualizado: ${new Date(data.cacheInfo.lastFetch).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+          } else {
+            el('daily-coupon-cache-info').textContent = `${coupons.length} cupom(ns) disponível(is) hoje`;
+          }
 
-                // Update connection card (QR vs Connected vs Pairing)
-                const connectionCardBody = document.getElementById('connection-card-body');
-                const pairingInputSection = document.getElementById('pairing-input-section');
-                if (connectionCardBody) {
-                    if (data.isReady) {
-                        const destText = data.destination?.name ? `Destino: ${data.destination.name}` : 'Pronto para publicar ofertas.';
-                        connectionCardBody.innerHTML = `
-                            <div class="connected-state">
-                                <div class="success-icon">✓</div>
-                                <h4 class="connected-title">Bot Ativo e Conectado</h4>
-                                <p class="connected-subtitle">${destText}</p>
-                            </div>
-                        `;
-                        if (pairingInputSection) pairingInputSection.style.display = 'none';
-                    } else if (data.latestPairingCode) {
-                        connectionCardBody.innerHTML = `
-                            <div class="pairing-state">
-                                <p class="pairing-instruction">Insira este código no seu WhatsApp:</p>
-                                <div class="pairing-code">${data.latestPairingCode}</div>
-                                <p class="pairing-path">Configurações > Dispositivos Conectados > Conectar com número</p>
-                            </div>
-                        `;
-                        if (pairingInputSection) pairingInputSection.style.display = 'none';
-                    } else if (data.qrDataUrl) {
-                        connectionCardBody.innerHTML = `
-                            <div class="qr-state">
-                                <div class="qr-container-relative">
-                                    <img src="${data.qrDataUrl}" class="qr-image" alt="QR Code WhatsApp" />
-                                    <div class="scanline"></div>
-                                </div>
-                                <p class="qr-instruction">Escaneie o código acima usando o WhatsApp no seu celular para conectar.</p>
-                            </div>
-                        `;
-                        if (pairingInputSection) pairingInputSection.style.display = 'block';
-                    } else {
-                        connectionCardBody.innerHTML = `
-                            <div class="loading-state">
-                                <div class="spinner"></div>
-                                <p>Aguardando QR Code...</p>
-                            </div>
-                        `;
-                        if (pairingInputSection) pairingInputSection.style.display = 'block';
-                    }
-                }
+          const listEl = el('daily-coupons-list');
+          if (coupons.length === 0) {
+            listEl.innerHTML = '<div class="coupon-item"><span class="coupon-rule">Nenhum cupom detectado automaticamente hoje. Cadastre ou ative um código acima.</span></div>';
+            return;
+          }
 
-                // Update logs
-                const logsContainer = document.getElementById('logs-container');
-                if (logsContainer) {
-                    if (data.logs && data.logs.length > 0) {
-                        logsContainer.innerHTML = data.logs.map(log => {
-                            const parts = log.match(/\[(.*?)\] (.*)/);
-                            if (!parts) return `<div class="log-entry"><span class="log-content">${log}</span></div>`;
-                            
-                            let logText = parts[2];
-                            let typeClass = 'log-info';
-                            if (logText.includes('✅') || logText.toLowerCase().includes('sucesso') || logText.toLowerCase().includes('conectado')) typeClass = 'log-success';
-                            else if (logText.includes('⚠️') || logText.toLowerCase().includes('aviso')) typeClass = 'log-warn';
-                            else if (logText.includes('❌') || logText.toLowerCase().includes('erro')) typeClass = 'log-error';
-                            else if (logText.includes('⏳') || logText.toLowerCase().includes('aguardando')) typeClass = 'log-wait';
-
-                            return `
-                                <div class="log-entry ${typeClass}">
-                                    <span class="log-time">[${parts[1]}]</span> 
-                                    <span class="log-content">${logText}</span>
-                                </div>
-                            `;
-                        }).join('');
-                        
-                        if (shouldAutoScroll) {
-                            logsBody.scrollTop = logsBody.scrollHeight;
-                        }
-                    } else {
-                        logsContainer.innerHTML = '<div class="log-entry log-empty">Nenhuma atividade registrada ainda.</div>';
-                    }
-                }
-            } catch (e) {
-                console.error('Erro ao atualizar status:', e);
-            }
+          listEl.innerHTML = coupons.map((c) => {
+            const isActive = data.activeCoupon && data.activeCoupon.toUpperCase() === String(c.code || '').toUpperCase();
+            const minText = Number(c.minAmount) > 0 ? ` · Mín R$ ${Number(c.minAmount).toFixed(0)}` : '';
+            const ruleText = c.rule || c.discount || c.description || 'Cupom promocional';
+            return `
+              <div class="coupon-item ${isActive ? 'is-active' : ''}">
+                <div class="coupon-meta">
+                  <div class="coupon-code-line">
+                    <span class="coupon-code">${escapeHtml(c.code)}</span>
+                    ${isActive ? '<span class="badge badge-ok">ATIVO</span>' : ''}
+                  </div>
+                  <p class="coupon-rule">${escapeHtml(ruleText + minText)}</p>
+                </div>
+                <button type="button" class="btn btn-sm ${isActive ? 'btn-primary' : 'btn-ghost'}" data-activate-coupon="${escapeHtml(c.code)}">
+                  ${isActive ? 'Ativo' : 'Ativar'}
+                </button>
+              </div>
+            `;
+          }).join('');
+        } catch (err) {
+          el('daily-coupon-cache-info').textContent = 'Falha ao carregar cupons';
         }
+      }
 
-        // AJAX Form submit for pairing code
-        const pairingForm = document.getElementById('pairing-form-el');
-        if (pairingForm) {
-            pairingForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const input = pairingForm.querySelector('input[name="phone"]');
-                const phone = input.value;
-                const button = pairingForm.querySelector('button[type="submit"]');
-                const originalText = button.textContent;
-                button.disabled = true;
-                button.textContent = "Gerando Código...";
-                
-                try {
-                    await fetch('/qr', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                        },
-                        body: 'phone=' + encodeURIComponent(phone)
-                    });
-                    updateStatus();
-                } catch (err) {
-                    console.error('Erro ao solicitar código de pareamento:', err);
-                } finally {
-                    button.disabled = false;
-                    button.textContent = originalText;
-                }
-            });
-        }
+      async function loadQueueTelemetry() {
+        try {
+          const res = await fetch('/api/queue?status=approved&limit=200&offset=0', {
+            headers: { 'Accept': 'application/json' }
+          });
+          if (!res.ok) return;
+          const items = await res.json();
+          const list = Array.isArray(items) ? items : [];
+          el('queue-count-badge').textContent = `${list.length} aprovado(s)`;
 
-        async function testWhatsAppSend() {
-            const btn = document.getElementById('btn-test-whatsapp');
-            const originalText = btn ? btn.textContent : '';
-            if (btn) {
-                btn.disabled = true;
-                btn.textContent = '⏳ Enviando teste...';
+          const container = el('queue-preview-list');
+          if (!container) return;
+          if (list.length === 0) {
+            container.innerHTML = '<div class="queue-row"><span class="queue-row-sub">Fila vazia no momento. Clique em "Forçar Captura" para buscar ofertas.</span></div>';
+            return;
+          }
+
+          container.innerHTML = list.slice(0, 5).map((item) => {
+            const urlStr = String(item.link || '');
+            let badgeCls = 'badge-warn';
+            let badgeText = 'REQUER MELI.LA';
+            if (/^https?:\/\/meli\.la\/[A-Za-z0-9_-]+/i.test(urlStr)) {
+              badgeCls = 'badge-ok';
+              badgeText = 'MELI.LA OK';
+            } else if (/shopee|shope\.ee/i.test(urlStr)) {
+              badgeCls = 'badge-info';
+              badgeText = 'SHOPEE';
             }
-            try {
-                const res = await fetch('/api/whatsapp/test', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({})
-                });
-                const data = await res.json();
-                if (data.success) {
-                    alert('✅ ' + (data.message || 'Mensagem de teste enviada com sucesso!'));
-                } else {
-                    let errDetails = data.error || 'Falha ao enviar mensagem'; if (data.availableGroups && data.availableGroups.length > 0) { errDetails += '\n\n📋 Grupos detectados:\n• ' + data.availableGroups.join('\n• '); } alert('⚠️ ' + errDetails);
-                }
-            } catch (e) {
-                alert('❌ Erro na requisição: ' + e.message);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = originalText;
-                }
-            }
+            const priceText = item.price ? `R$ ${Number(item.price).toFixed(2).replace('.', ',')}` : '--';
+            return `
+              <div class="queue-row">
+                <div style="min-width: 0;">
+                  <div class="queue-row-title">${escapeHtml(item.title || 'Produto')}</div>
+                  <div class="queue-row-sub">${escapeHtml(priceText)} · ${escapeHtml(item.niche || 'geral')}</div>
+                </div>
+                <span class="badge ${badgeCls}">${badgeText}</span>
+              </div>
+            `;
+          }).join('');
+        } catch (err) {
+          // Ignora falha silenciosa de fila
         }
+      }
 
-        // Initial load
-        updateStatus();
-        loadDailyCoupons();
+      async function setActiveCoupon(couponCode) {
+        try {
+          const res = await fetch('/api/coupons/active', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ coupon: couponCode || null })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            el('coupon-form-error').textContent = data.error || 'Não foi possível atualizar o cupom.';
+            showToast(data.error || 'Cupom inválido ou bloqueado.', 'error');
+            return;
+          }
+          el('coupon-form-error').textContent = '';
+          renderActiveCouponBadge(data.activeCoupon);
+          showToast(data.message || 'Cupom atualizado com sucesso!', 'success');
+          await loadDailyCoupons();
+        } catch (err) {
+          showToast('Erro de comunicação ao configurar cupom.', 'error');
+        }
+      }
 
-        // Polling timers
-        setInterval(updateStatus, 3000);
-        setInterval(loadDailyCoupons, 5 * 60 * 1000); // Cupons do dia: a cada 5 min
-    </script>
+      async function triggerAction(url, method, btn, busyLabel) {
+        setButtonBusy(btn, true, busyLabel);
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: method === 'POST' ? JSON.stringify({}) : undefined
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showToast(data.error || 'Erro ao executar comando.', 'error');
+            return;
+          }
+          showToast(data.message || 'Comando executado com sucesso!', 'success');
+          await Promise.all([pollStatus(), loadQueueTelemetry()]);
+        } catch (err) {
+          showToast('Falha de conexão com o servidor.', 'error');
+        } finally {
+          setButtonBusy(btn, false);
+        }
+      }
+
+      // ─── EVENT BINDINGS ──────────────────────────────────────────────────────
+      el('pairing-form-el').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = el('pairing-phone-input');
+        const errEl = el('pairing-error');
+        const raw = input.value.replace(/\D/g, '');
+        if (raw.length < 10 || raw.length > 15) {
+          errEl.textContent = 'Informe um número válido com código do país e DDD (ex: 5569999999999).';
+          return;
+        }
+        errEl.textContent = '';
+        const btn = el('btn-request-pairing');
+        setButtonBusy(btn, true, 'Gerando...');
+        try {
+          const res = await fetch('/qr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ phone: raw })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.success) {
+            showToast('Código solicitado! Aguarde aparecer acima em alguns segundos.', 'success');
+            setTimeout(pollStatus, 1200);
+          } else {
+            showToast('Não foi possível solicitar o código agora.', 'error');
+          }
+        } catch (err) {
+          showToast('Erro ao enviar pedido de pareamento.', 'error');
+        } finally {
+          setButtonBusy(btn, false);
+        }
+      });
+
+      el('btn-reset-whatsapp').addEventListener('click', () => {
+        openConfirmModal(
+          'Reiniciar sessão do WhatsApp',
+          'Isso desconectará o aparelho atual e limpará os arquivos de sessão para gerar um novo QR Code.',
+          async () => {
+            await triggerAction('/whatsapp/reset', 'POST', el('btn-reset-whatsapp'), 'Reiniciando...');
+          }
+        );
+      });
+
+      el('btn-force-capture').addEventListener('click', () => {
+        triggerAction('/api/capture/force', 'GET', el('btn-force-capture'), 'Capturando...');
+      });
+
+      el('btn-force-publish').addEventListener('click', () => {
+        triggerAction('/api/publish/force', 'GET', el('btn-force-publish'), 'Publicando...');
+      });
+
+      el('btn-force-invite').addEventListener('click', () => {
+        triggerAction('/api/invite/force', 'GET', el('btn-force-invite'), 'Enviando...');
+      });
+
+      el('btn-test-whatsapp').addEventListener('click', () => {
+        triggerAction('/api/whatsapp/test', 'POST', el('btn-test-whatsapp'), 'Testando...');
+      });
+
+      el('btn-clear-db').addEventListener('click', () => {
+        openConfirmModal(
+          'Limpar fila e banco de produtos',
+          'Todos os produtos capturados e a fila pendente serão removidos. Esta ação não pode ser desfeita.',
+          async () => {
+            await triggerAction('/api/database/clear', 'POST', el('btn-clear-db'), 'Limpando...');
+            await loadDailyCoupons();
+          }
+        );
+      });
+
+      el('btn-refresh-daily-coupons').addEventListener('click', async () => {
+        const btn = el('btn-refresh-daily-coupons');
+        setButtonBusy(btn, true, 'Atualizando...');
+        try {
+          const res = await fetch('/api/coupons/daily/refresh', { headers: { 'Accept': 'application/json' } });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showToast(data.error || 'Erro ao atualizar cupons.', 'error');
+          } else {
+            showToast(data.message || 'Cupons atualizados!', 'success');
+            await loadDailyCoupons();
+          }
+        } catch (err) {
+          showToast('Falha ao atualizar cupons.', 'error');
+        } finally {
+          setButtonBusy(btn, false);
+        }
+      });
+
+      el('btn-activate-coupon').addEventListener('click', () => {
+        const code = el('input-custom-coupon').value.trim().toUpperCase();
+        if (!code || code.length < 3) {
+          el('coupon-form-error').textContent = 'Digite um código de cupom válido antes de ativar.';
+          return;
+        }
+        el('coupon-form-error').textContent = '';
+        setActiveCoupon(code);
+      });
+
+      el('btn-save-coupon').addEventListener('click', async () => {
+        const code = el('input-custom-coupon').value.trim().toUpperCase();
+        const rule = el('input-custom-rule').value.trim();
+        if (!code || code.length < 3) {
+          el('coupon-form-error').textContent = 'Digite um código de cupom válido para salvar no banco.';
+          return;
+        }
+        el('coupon-form-error').textContent = '';
+        const btn = el('btn-save-coupon');
+        setButtonBusy(btn, true, 'Salvando...');
+        try {
+          const res = await fetch('/api/coupons', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ code, rule: rule || `Cupom ${code}` })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            el('coupon-form-error').textContent = data.error || 'Cupom inválido.';
+            showToast(data.error || 'Erro ao cadastrar cupom.', 'error');
+          } else {
+            showToast(data.message || `Cupom ${code} salvo!`, 'success');
+            el('input-custom-coupon').value = '';
+            el('input-custom-rule').value = '';
+            await loadDailyCoupons();
+          }
+        } catch (err) {
+          showToast('Erro de comunicação ao salvar cupom.', 'error');
+        } finally {
+          setButtonBusy(btn, false);
+        }
+      });
+
+      el('btn-clear-coupon').addEventListener('click', () => setActiveCoupon(null));
+
+      el('daily-coupons-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-activate-coupon]');
+        if (!btn) return;
+        setActiveCoupon(btn.getAttribute('data-activate-coupon'));
+      });
+
+      el('btn-refresh-queue').addEventListener('click', loadQueueTelemetry);
+
+      el('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+      el('btn-confirm-ok').addEventListener('click', async () => {
+        const fn = pendingConfirmAction;
+        closeConfirmModal();
+        if (typeof fn === 'function') await fn();
+      });
+      el('confirm-modal').addEventListener('click', (e) => {
+        if (e.target === el('confirm-modal')) closeConfirmModal();
+      });
+
+      el('btn-credentials').addEventListener('click', openCredentialsModal);
+      el('btn-cred-cancel').addEventListener('click', closeCredentialsModal);
+      el('credentials-modal').addEventListener('click', (e) => {
+        if (e.target === el('credentials-modal')) closeCredentialsModal();
+      });
+
+      el('credentials-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const newEmail = el('cred-new-email').value.trim();
+        const newPassword = el('cred-new-password').value;
+        const confirmPassword = el('cred-confirm-password').value;
+        const errEl = el('cred-error');
+
+        if (!newEmail || newEmail.length < 3) {
+          errEl.textContent = 'Informe um usuário ou e-mail com pelo menos 3 caracteres.';
+          return;
+        }
+        if (newPassword && newPassword.length < 6) {
+          errEl.textContent = 'A nova senha deve ter no mínimo 6 caracteres.';
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          errEl.textContent = 'As senhas digitadas não coincidem.';
+          return;
+        }
+        errEl.textContent = '';
+
+        const btn = el('btn-cred-save');
+        setButtonBusy(btn, true, 'Salvando...');
+        try {
+          const res = await fetch('/api/auth/change-credentials', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ newEmail, newPassword: newPassword || undefined })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            errEl.textContent = data.error || 'Não foi possível salvar as credenciais.';
+            return;
+          }
+          currentUserEmail = data.email || newEmail;
+          el('current-user-display').textContent = currentUserEmail;
+          closeCredentialsModal();
+          showToast('Credenciais atualizadas com sucesso!', 'success');
+        } catch (err) {
+          errEl.textContent = 'Erro de rede ao salvar credenciais.';
+        } finally {
+          setButtonBusy(btn, false);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeConfirmModal();
+          closeCredentialsModal();
+        }
+      });
+
+      // Bootstrapping inicial
+      pollStatus();
+      loadDailyCoupons();
+      loadQueueTelemetry();
+      setInterval(pollStatus, 3000);
+      setInterval(loadDailyCoupons, 30000);
+      setInterval(loadQueueTelemetry, 20000);
+    })();
+  </script>
 </body>
 </html>

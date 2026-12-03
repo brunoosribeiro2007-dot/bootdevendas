@@ -15,9 +15,6 @@
 // BLOCO 1: PROTEÇÃO DO PROCESSO E TRATAMENTO DE ERROS GLOBAIS
 // ──────────────────────────────────────────────────────────────────────────────
 
-// Habilita bypass de certificados autoassinados para redes corporativas / proxies SSL
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const app = require('./app');
 const env = require('./config/env');
 const logger = require('./config/logger');
@@ -27,6 +24,10 @@ const { startPublishJob } = require('./jobs/publisher.job');
 const { startCleanupJob } = require('./jobs/cleanup.job');
 const { startInviteJob } = require('./jobs/invite.job');
 const whatsappPublisher = require('./publishers/whatsapp.publisher');
+
+if (env.nodeEnv === 'production' && !env.hasExplicitSessionSecret) {
+  logger.warn('⚠️ SESSION_SECRET não definido no ambiente; sessões serão invalidadas após reinício do processo.');
+}
 
 // Captura de rejeições e exceções não tratadas para evitar encerramento inesperado
 process.on('unhandledRejection', (reason) => {

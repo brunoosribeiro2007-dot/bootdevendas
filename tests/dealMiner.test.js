@@ -21,7 +21,8 @@ describe('DealMinerService', () => {
       const linkOriginal = 'https://www.mercadolivre.com.br/produto-teste/p/MLB123';
       const linkAfiliado = applyMlAffiliateParams(linkOriginal);
 
-      expect(linkAfiliado).toContain('matt_tool=');
+      expect(linkAfiliado).toBeNull();
+      expect(applyMlAffiliateParams('https://meli.la/2CQRTt7?from=test')).toBe('https://meli.la/2CQRTt7');
     });
 
     test('converte imagem thumbnail -I para -O de alta resolução', () => {
@@ -75,17 +76,47 @@ describe('DealMinerService', () => {
         }
       });
 
+      const formatterService = require('../src/services/formatter.service');
+      const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue('https://meli.la/mockRtxDeal');
+
       const oferta = await buscarMelhorOfertaML('RTX 4060');
 
+      linkSpy.mockRestore();
       expect(oferta).not.toBeNull();
       expect(oferta.id).toBe('MLB003');
       expect(oferta.desconto).toBe('30%');
       expect(oferta.detalhes).toContain('30% OFF');
+      expect(oferta.link).toBe('https://meli.la/mockRtxDeal');
       expect(oferta.detalhes).toContain('10x de R$ 70,00 sem juros');
       expect(oferta.detalhes).toContain('Frete Grátis');
-      expect(oferta.link).toContain('matt_tool=');
+      expect(oferta.link).toBe('https://meli.la/mockRtxDeal');
+      expect(oferta.link).not.toContain('matt_tool=');
       expect(oferta.imagem).toBe('https://img.com/3-O.jpg');
       expect(sentProductIds.has('MLB003')).toBe(true);
+    });
+
+    test('ignora oferta do ML caso não consiga gerar link oficial meli.la', async () => {
+      axios.get.mockResolvedValueOnce({
+        data: {
+          results: [
+            {
+              id: 'MLB9988',
+              title: 'Placa Sem Link MeliLa',
+              price: 500,
+              original_price: 900,
+              permalink: 'https://produto.mercadolivre.com.br/MLB9988',
+              thumbnail: 'https://img.com/9988-I.jpg'
+            }
+          ]
+        }
+      });
+      const formatterService = require('../src/services/formatter.service');
+      const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue(null);
+
+      const oferta = await buscarMelhorOfertaML('Placa Video');
+
+      linkSpy.mockRestore();
+      expect(oferta).toBeNull();
     });
 
     test('não repete o mesmo produto no mesmo dia via Set em memória', async () => {
@@ -104,7 +135,11 @@ describe('DealMinerService', () => {
         }
       });
 
+      const formatterService = require('../src/services/formatter.service');
+      const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue('https://meli.la/mockMonDeal');
+
       const primeira = await buscarMelhorOfertaML('Monitor 144Hz');
+      linkSpy.mockRestore();
       expect(primeira).not.toBeNull();
       expect(primeira.id).toBe('MLB100');
 
@@ -192,11 +227,16 @@ describe('DealMinerService', () => {
         }
       });
 
+      const formatterService = require('../src/services/formatter.service');
+      const linkSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue('https://meli.la/mockRyzenDeal');
+
       const ofertas = await executarCicloDeGarimpo({ limite: 1 });
+      linkSpy.mockRestore();
       expect(Array.isArray(ofertas)).toBe(true);
       expect(ofertas.length).toBe(1);
       expect(ofertas[0].produto.id).toBe('MLB777');
       expect(ofertas[0].mensagemFormatada).toContain('Ryzen 7 5700X');
+      expect(ofertas[0].mensagemFormatada).toContain('https://meli.la/mockRyzenDeal');
     });
   });
 });

@@ -15,6 +15,7 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const logger = require('../config/logger');
 const env = require('../config/env');
+const formatterService = require('./formatter.service');
 const { formatarOfertaComIA, gerarBuscasComIA } = require('./geminiAi.service');
 const { isDeceptiveAccessory, isObsoleteHardware } = require('../helpers/accessoryDetector');
 
@@ -41,26 +42,16 @@ function checkAndResetDailySet() {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * Aplica parâmetros de afiliado matt_tool e matt_word no link do Mercado Livre.
- * @param {string} rawUrl 
- * @returns {string} URL com parâmetros de afiliado
+ * Garante formato oficial meli.la para links do Mercado Livre (sem ?matt_tool= cru sem comissão).
+ * @param {string} rawUrl
+ * @returns {string|null} Link oficial meli.la ou null caso inválido/não convertido
  */
 function applyMlAffiliateParams(rawUrl) {
-  if (!rawUrl) return '';
-  const mattTool = process.env.ML_MATT_TOOL || process.env.ML_AFFILIATE_TAG || env.mlAffiliateTag || 'bv20260330080614';
-  const mattWord = process.env.ML_MATT_WORD || '';
-
-  try {
-    const parsed = new URL(rawUrl);
-    if (mattTool) parsed.searchParams.set('matt_tool', mattTool);
-    if (mattWord) parsed.searchParams.set('matt_word', mattWord);
-    return parsed.toString();
-  } catch {
-    const sep = rawUrl.includes('?') ? '&' : '?';
-    let res = `${rawUrl}${sep}matt_tool=${encodeURIComponent(mattTool)}`;
-    if (mattWord) res += `&matt_word=${encodeURIComponent(mattWord)}`;
-    return res;
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  if (formatterService.isMeliLaUrl(rawUrl)) {
+    return formatterService.normalizeMercadoLivreUrl(rawUrl);
   }
+  return null;
 }
 
 /**
@@ -173,7 +164,11 @@ async function buscarMelhorOfertaML(termo) {
     }
 
     const detalhes = parts.join(' • ');
-    const linkAfiliado = applyMlAffiliateParams(melhor.permalink);
+    const linkAfiliado = await formatterService.formatLink(melhor.permalink);
+    if (!formatterService.isMeliLaUrl(linkAfiliado)) {
+      logger.warn(`[DealMiner] ⏩ Oferta "${melhor.title}" ignorada pois não foi gerado link oficial meli.la.`);
+      return null;
+    }
     const imagemAlta = convertToHighResImage(melhor.thumbnail);
 
     const produtoFormatado = {

@@ -32,6 +32,24 @@ const keywordRotationIndices = {
   pc_gamer: 0
 };
 
+const ALLOWED_ML_HOSTS = ['meli.la'];
+const ALLOWED_SHOPEE_HOSTS = ['shope.ee', 'shopee.com.br'];
+const ALLOWED_AMAZON_HOSTS = ['amzn.to', 'amazon.com.br', 'amazon.com'];
+
+const isAllowedAffiliateUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (!parsed.pathname || parsed.pathname.length <= 1) return false;
+    const host = parsed.hostname.toLowerCase();
+    const matchesDomain = (domains) => domains.some(d => host === d || host.endsWith(`.${d}`));
+    return matchesDomain(ALLOWED_ML_HOSTS) || matchesDomain(ALLOWED_SHOPEE_HOSTS) || matchesDomain(ALLOWED_AMAZON_HOSTS);
+  } catch (_) {
+    return false;
+  }
+};
+
 // Trava atômica de concorrência para impedir múltiplos ciclos simultâneos
 let isCapturing = false;
 
@@ -321,17 +339,8 @@ const captureTask = async () => {
       try {
         // Gera o link oficial com rastreamento de afiliado (exclusivamente meli.la para Mercado Livre)
         const finalLink = await formatterService.formatLink(product.link);
-        const isMeliShortLink = finalLink && finalLink.includes('meli.la');
-        const isShopeeLink = finalLink && (finalLink.includes('shope.ee') || finalLink.includes('shopee.com.br'));
-        const isAmazonLink = finalLink && (finalLink.includes('amzn.to') || finalLink.includes('amazon.com.br'));
-
-        if (!finalLink) continue;
-
-        // Aceita: meli.la, shope.ee, amazon, ou link ML oficial com tag de afiliado (matt_tool)
-        const isMlAffiliateLink = finalLink && (finalLink.includes('mercadolivre.com') || finalLink.includes('mercadolibre.com')) && finalLink.includes('matt_tool=');
-
-        if (!isMeliShortLink && !isShopeeLink && !isAmazonLink && !isMlAffiliateLink) {
-          logger.warn(`⏩ Ignorando produto "${product.title}" pois o link gerado não é um link oficial aceito.`);
+        if (!isAllowedAffiliateUrl(finalLink)) {
+          logger.warn(`⏩ Ignorando produto "${product.title}" pois requer exclusivamente link oficial encurtado meli.la (fallback sem comissão desativado).`);
           continue;
         }
 
@@ -398,4 +407,4 @@ const startCaptureJob = () => {
   }, env.initialCaptureDelay);
 };
 
-module.exports = { startCaptureJob, captureTask };
+module.exports = { startCaptureJob, captureTask, isAllowedAffiliateUrl };

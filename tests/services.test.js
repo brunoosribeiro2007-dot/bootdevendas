@@ -80,4 +80,46 @@ describe('Formatter Service', () => {
     const headline = formatterService.generateHeadline(dissipatorTitle);
     expect(headline).not.toBe('MEMÓRIA RAM EM PROMOÇÃO');
   });
+
+  test('formatLink nunca deve retornar fallback ?matt_tool= para links Mercado Livre quando cookies estão ausentes', async () => {
+    const mlUrl = 'https://www.mercadolivre.com.br/ssd-kingston-1tb/p/MLB987654';
+    const cookieSpy = jest.spyOn(formatterService, 'getCookieSources').mockReturnValueOnce([]);
+
+    const formatted = await formatterService.formatLink(mlUrl);
+
+    cookieSpy.mockRestore();
+    expect(formatted).toBeNull();
+  });
+
+  test('formatLink deve gerar link oficial meli.la quando API direta retorna short_url e bloquear ?matt_tool= em generateFormattedMessage', async () => {
+    const axios = require('axios');
+    const cookieSpy = jest.spyOn(formatterService, 'getCookieSources').mockReturnValueOnce([
+      { label: 'test-cookie', header: 'cp=abc; _csrf=csrf_token_xyz' }
+    ]);
+
+    const postSpy = jest.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: { urls: [{ short_url: 'https://meli.la/2AbCdEf' }] }
+    });
+
+    const formatted = await formatterService.formatLink('https://www.mercadolivre.com.br/teclado-mecanico/p/MLB554433');
+    postSpy.mockRestore();
+    cookieSpy.mockRestore();
+
+    expect(formatted).toBe('https://meli.la/2AbCdEf');
+    await expect(
+      formatterService.generateFormattedMessage(
+        { id: 'MLB554433', title: 'Teclado Mecânico', price: 299.9, link: 'https://produto.mercadolivre.com.br/MLB-554433' },
+        'https://produto.mercadolivre.com.br/MLB-554433?matt_tool=123456'
+      )
+    ).rejects.toThrow(/meli\.la/i);
+  });
+
+  test('captureJob.isAllowedAffiliateUrl deve aceitar meli.la e rejeitar links crus do Mercado Livre', () => {
+    const { isAllowedAffiliateUrl } = require('../src/jobs/capture.job');
+    expect(isAllowedAffiliateUrl('https://meli.la/2CQRTt7')).toBe(true);
+    expect(isAllowedAffiliateUrl('https://meli.la/')).toBe(false);
+    expect(isAllowedAffiliateUrl('https://www.mercadolivre.com.br/produto/p/MLB123?matt_tool=999')).toBe(false);
+    expect(isAllowedAffiliateUrl('https://produto.mercadolivre.com.br/MLB-123')).toBe(false);
+    expect(isAllowedAffiliateUrl('https://shope.ee/abc123')).toBe(true);
+  });
 });

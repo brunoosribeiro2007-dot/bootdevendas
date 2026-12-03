@@ -1,3 +1,8 @@
+const TEST_ADMIN_USER = 'channel-test-admin';
+const TEST_ADMIN_PASS = 'ChannelTestPass!123';
+process.env.ADMIN_USER = TEST_ADMIN_USER;
+process.env.ADMIN_PASS = TEST_ADMIN_PASS;
+
 const request = require('supertest');
 const app = require('../src/app');
 const whatsappPublisher = require('../src/publishers/whatsapp.publisher');
@@ -174,7 +179,7 @@ describe('WhatsApp Channel and Multi-Destination Integration Tests', () => {
 
         const res = await request(app)
             .get('/api/status')
-            .auth('admin', 'admin123');
+            .auth(TEST_ADMIN_USER, TEST_ADMIN_PASS);
 
         expect(res.status).toBe(200);
         expect(res.body.destination).toBeDefined();
@@ -195,7 +200,7 @@ describe('WhatsApp Channel and Multi-Destination Integration Tests', () => {
 
         const res = await request(app)
             .post('/api/whatsapp/test')
-            .auth('admin', 'admin123')
+            .auth(TEST_ADMIN_USER, TEST_ADMIN_PASS)
             .send({ message: 'Mensagem de teste unitário' });
 
         expect(res.status).toBe(200);

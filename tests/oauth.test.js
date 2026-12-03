@@ -1,4 +1,8 @@
 'use strict';
+process.env.ML_CLIENT_ID = process.env.ML_CLIENT_ID || '7921110595606583';
+process.env.ML_REDIRECT_URI = process.env.ML_REDIRECT_URI || 'https://example.com/auth/callback';
+process.env.WEBHOOK_SECRET = '';
+
 const request = require('supertest');
 const app = require('../src/app');
 const tokenManager = require('../src/auth/tokenManager');

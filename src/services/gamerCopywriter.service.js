@@ -20,26 +20,16 @@ class GamerCopywriterService {
    */
   async shortenUrl(longUrl) {
     if (!longUrl || typeof longUrl !== 'string') return longUrl;
-
-    // Se já for um link curto oficial, retorna direto
-    if (/meli\.la|shope\.ee|amzn\.to/i.test(longUrl)) {
+    const formatterService = require('./formatter.service');
+    if (formatterService.isMeliLaUrl(longUrl)) {
+      return formatterService.normalizeMercadoLivreUrl(longUrl);
+    }
+    if (/shope\.ee|amzn\.to/i.test(longUrl)) {
       return longUrl;
     }
-
-    // Se for link do Mercado Livre, limpa para o formato canônico curto oficial
-    const isMeli = longUrl.includes('mercadolivre.com') || longUrl.includes('mercadolibre.com');
-    if (isMeli) {
-      const pMatch = longUrl.match(/\/p\/(MLB\d+)/i) || longUrl.match(/\b(MLB-?\d+)\b/i);
-      const tag = env.mlAffiliateTag || 'bv20260330080614';
-      if (pMatch) {
-        const id = pMatch[1].replace('-', '');
-        if (pMatch[0].startsWith('/p/')) {
-          return `https://www.mercadolivre.com.br/p/${id}?matt_tool=${tag}`;
-        }
-        return `https://produto.mercadolivre.com.br/MLB-${id.replace('MLB', '')}?matt_tool=${tag}`;
-      }
+    if (formatterService.isMercadoLivreUrl(longUrl)) {
+      return null;
     }
-
     return longUrl;
   }
 
@@ -67,13 +57,13 @@ class GamerCopywriterService {
       }
     }
 
-    // 2. Mercado Livre (fallback para matt_tool se não for meli.la gerado previamente)
-    if (isMeli && !url.includes('meli.la')) {
-      const mlTag = env.mlAffiliateTag || 'bv20260330080614';
-      if (!url.includes('matt_tool')) {
-        const separator = url.includes('?') ? '&' : '?';
-        return `${url}${separator}matt_tool=${mlTag}`;
+    // 2. Mercado Livre (exige exclusivamente meli.la oficial; nunca injeta ?matt_tool= sem comissão)
+    if (isMeli) {
+      const formatterService = require('./formatter.service');
+      if (formatterService.isMeliLaUrl(url)) {
+        return formatterService.normalizeMercadoLivreUrl(url);
       }
+      return null;
     }
 
     // 3. Shopee
@@ -167,33 +157,39 @@ class GamerCopywriterService {
    * Resolve o link de afiliado priorizando o formato oficial (meli.la, shope.ee, amzn.to)
    */
   async resolveAffiliateLink(product, customLink = null) {
-    const rawLink = customLink || product?.link || '';
+    const rawLink = customLink || (typeof product === 'string' ? product : product?.link) || '';
     if (!rawLink || typeof rawLink !== 'string') return '';
 
-    // Se já é um link curto oficial, usa diretamente sem re-encurtar
-    if (/meli\.la|shope\.ee|amzn\.to/i.test(rawLink)) {
+    const formatterService = require('./formatter.service');
+    if (formatterService.isMeliLaUrl(rawLink)) {
+      return formatterService.normalizeMercadoLivreUrl(rawLink);
+    }
+    if (/shope\.ee|amzn\.to/i.test(rawLink)) {
       return rawLink.trim();
     }
 
-    // Se é link do Mercado Livre ou Shopee não-encurtado, tenta gerar via FormatterService oficial
-    const isMeli = rawLink.includes('mercadolivre.com') || rawLink.includes('mercadolibre.com');
+    const isMeli = formatterService.isMercadoLivreUrl(rawLink);
     const isShopee = rawLink.includes('shopee.com') || rawLink.includes('shope.ee');
 
-    if (isMeli || isShopee) {
+    if (isMeli) {
+      const formatted = await formatterService.formatLink(rawLink);
+      if (formatterService.isMeliLaUrl(formatted)) {
+        return formatted;
+      }
+      throw new Error('Link do Mercado Livre requer formato oficial meli.la para garantir comissão.');
+    }
+
+    if (isShopee) {
       try {
-        const formatterService = require('./formatter.service');
         const formatted = await formatterService.formatLink(rawLink);
-        if (formatted && (formatted.includes('meli.la') || formatted.includes('shope.ee'))) {
-          return formatted;
-        }
+        if (formatted) return formatted;
       } catch (err) {
         logger.debug(`[GamerCopywriter] Erro ao obter link oficial via formatterService: ${err.message}`);
       }
     }
 
-    // Fallback: anexa a tag e tenta encurtador limpo
     const taggedLink = this.applyAffiliateTag(rawLink);
-    return await this.shortenUrl(taggedLink);
+    return taggedLink ? await this.shortenUrl(taggedLink) : '';
   }
 
   /**
@@ -346,7 +342,7 @@ class GamerCopywriterService {
     }
 
     lines.push('');
-    lines.push(`🛒 <a href="${shortLink}"><b>Compre aqui</b></a>`);
+    lines.push(`🛒 <a href="${escapeHtml(shortLink)}"><b>Compre aqui</b></a>`);
 
     if (finance.coupon) {
       lines.push('⚠️ <i>Cupons possuem limite de resgate.</i>');

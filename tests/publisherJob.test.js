@@ -62,4 +62,29 @@ describe('Publisher Job - Consistency Enhancements', () => {
         // Should call captureTask immediately in background
         expect(captureJob.captureTask).toHaveBeenCalled();
     });
+
+    test('should reject legacy non-meli.la ML item from queue when meli.la conversion fails', async () => {
+        const formatterService = require('../src/services/formatter.service');
+        publisher.isReady = true;
+
+        repository.getNextApprovedItemByNiche
+            .mockResolvedValueOnce({
+                id: 901,
+                product_id: 'MLB901',
+                title: 'Placa de Vídeo RTX 4060 Galax 8GB',
+                price: 1899.9,
+                link: 'https://produto.mercadolivre.com.br/MLB-901?matt_tool=123',
+                original_link: 'https://produto.mercadolivre.com.br/MLB-901',
+                description: 'Oferta teste'
+            })
+            .mockResolvedValue(null);
+
+        const formatSpy = jest.spyOn(formatterService, 'formatLink').mockResolvedValue(null);
+
+        await publisherJob.publishTask(true);
+
+        formatSpy.mockRestore();
+        expect(repository.deleteProductAndQueueItem).toHaveBeenCalledWith('MLB901', 'Oferta teste');
+        expect(publisher.publish).not.toHaveBeenCalled();
+    });
 });
