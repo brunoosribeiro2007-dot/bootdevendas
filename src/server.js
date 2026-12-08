@@ -72,6 +72,20 @@ const startServer = async () => {
         await repository.seedInitialProductsIfEmpty();
       }
 
+      // Persiste SESSION_SECRET no banco caso não esteja definido nas variáveis de ambiente
+      if (!env.hasExplicitSessionSecret) {
+        try {
+          const storedSecret = await repository.getSetting('SESSION_SECRET');
+          if (storedSecret && storedSecret.trim().length >= 32) {
+            env.sessionSecret = storedSecret.trim();
+          } else {
+            await repository.setSetting('SESSION_SECRET', env.sessionSecret);
+          }
+        } catch (secErr) {
+          logger.debug('Aviso ao sincronizar SESSION_SECRET no banco: ' + secErr.message);
+        }
+      }
+
       // Carrega cookies da sessão de afiliados salvos no banco, se houver
       try {
         const savedCookies = await repository.getSetting('ML_COOKIE_STRING');

@@ -76,6 +76,26 @@ describe('Segurança, Autenticação e Contratos HTTP do Dashboard', () => {
 
     expect(secondRes.status).toBe(403);
     expect(secondRes.body.success).toBe(false);
+
+    const statusRes = await request(app).get('/api/auth/status');
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.hasUsers).toBe(true);
+    expect(statusRes.body.count).toBe(1);
+
+    const loginRes = await request(app)
+      .post('/login')
+      .set('Accept', 'application/json')
+      .send({ username: 'owner@test.local', password: 'StrongPassword!123' });
+
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.success).toBe(true);
+    expect(loginRes.headers['set-cookie']).toBeDefined();
+
+    const sessionCookie = loginRes.headers['set-cookie'][0].split(';')[0];
+    const qrWithCookie = await request(app)
+      .get('/qr')
+      .set('Cookie', sessionCookie);
+    expect(qrWithCookie.status).toBe(200);
   });
 
   test('Basic Auth acessa /api/auth/me e renderiza HTML em GET /qr', async () => {
@@ -124,20 +144,47 @@ describe('Segurança, Autenticação e Contratos HTTP do Dashboard', () => {
     expect(whatsappPublisher.disconnectAndResetSession).toHaveBeenCalled();
   });
 
-  test('POST /api/auth/change-credentials valida tamanho de senha e atualiza usuário', async () => {
+  test('POST /api/auth/change-credentials valida tamanho de senha, renomeia usuário e permite login com novas credenciais', async () => {
     const shortRes = await request(app)
       .post('/api/auth/change-credentials')
-      .auth('admin-sec@test.local', 'SecTestPass!987')
+      .auth('owner@test.local', 'StrongPassword!123')
       .send({ newEmail: 'owner@test.local', newPassword: '123' });
     expect(shortRes.status).toBe(400);
 
     const okRes = await request(app)
       .post('/api/auth/change-credentials')
-      .auth('admin-sec@test.local', 'SecTestPass!987')
+      .auth('owner@test.local', 'StrongPassword!123')
       .send({ newEmail: 'owner-updated@test.local', newPassword: 'NewStrongPassword!2026' });
     expect(okRes.status).toBe(200);
     expect(okRes.body.success).toBe(true);
     expect(okRes.body.email).toBe('owner-updated@test.local');
+
+    const newLoginRes = await request(app)
+      .post('/login')
+      .set('Accept', 'application/json')
+      .send({ username: 'owner-updated@test.local', password: 'NewStrongPassword!2026' });
+    expect(newLoginRes.status).toBe(200);
+    expect(newLoginRes.body.success).toBe(true);
+
+    const oldLoginRes = await request(app)
+      .post('/login')
+      .set('Accept', 'application/json')
+      .send({ username: 'owner@test.local', password: 'StrongPassword!123' });
+    expect(oldLoginRes.status).toBe(401);
+
+    const emailOnlyEnvRes = await request(app)
+      .post('/api/auth/change-credentials')
+      .auth('admin-sec@test.local', 'SecTestPass!987')
+      .send({ newEmail: 'env-persisted@test.local' });
+    expect(emailOnlyEnvRes.status).toBe(200);
+    expect(emailOnlyEnvRes.body.email).toBe('env-persisted@test.local');
+
+    const envPersistedLogin = await request(app)
+      .post('/login')
+      .set('Accept', 'application/json')
+      .send({ username: 'env-persisted@test.local', password: 'SecTestPass!987' });
+    expect(envPersistedLogin.status).toBe(200);
+    expect(envPersistedLogin.body.success).toBe(true);
   });
 
   test('POST /webhook valida WEBHOOK_SECRET e /auth/callback escapa XSS', async () => {

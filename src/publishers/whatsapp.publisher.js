@@ -3,6 +3,7 @@ const env = require('../config/env');
 const logger = require('../config/logger');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const promiseTimeout = (promise, ms, errorMsg) => {
     return Promise.race([
@@ -55,9 +56,43 @@ class WhatsappPublisher {
     this._destCache = null;
     this._cachedChannels = null; // Cache dos canais aos quais a conta está inscrita
     this._cachedGroupId = null;
-    
-    if (!fs.existsSync(this.authPath)) {
-        try { fs.mkdirSync(this.authPath, { recursive: true }); } catch (e) {}
+
+    this.ensureWritableAuthDir();
+  }
+
+  ensureWritableAuthDir() {
+    const canWriteDir = (dir) => {
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        const probe = path.join(dir, `.probe_${process.pid}_${Date.now()}`);
+        fs.writeFileSync(probe, '');
+        fs.unlinkSync(probe);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    };
+
+    if (!canWriteDir(this.authPath)) {
+      const tmpAuth = path.join(os.tmpdir(), 'baileys_auth');
+      if (canWriteDir(tmpAuth)) {
+        logger.warn(`⚠️ Pasta auth "${this.authPath}" sem permissão de escrita; usando "${tmpAuth}".`);
+        this.authPath = tmpAuth;
+      }
+    }
+  }
+
+  clearLocalAuthFiles() {
+    try {
+      this.ensureWritableAuthDir();
+      if (!fs.existsSync(this.authPath)) return;
+      for (const entry of fs.readdirSync(this.authPath)) {
+        try {
+          fs.rmSync(path.join(this.authPath, entry), { recursive: true, force: true });
+        } catch (e) {}
+      }
+    } catch (e) {
+      logger.warn('Erro ao limpar arquivos de sessão local:', e.message);
     }
   }
 
@@ -202,10 +237,19 @@ class WhatsappPublisher {
         const { Boom } = await import('@hapi/boom');
 
         const { state, saveCreds } = await useMultiFileAuthState(this.authPath);
-        const { version } = await fetchLatestBaileysVersion();
+        let version;
+        try {
+          const versionInfo = await promiseTimeout(
+            fetchLatestBaileysVersion(),
+            8000,
+            'Timeout ao consultar versão do WhatsApp Web'
+          );
+          version = versionInfo?.version;
+        } catch (vErr) {
+          logger.warn(`⚠️ Não foi possível obter última versão do Baileys (${vErr.message}); usando fallback padrão.`);
+        }
 
-        this.sock = makeWASocket({
-          version,
+        const socketConfig = {
           auth: state,
           logger: pino({ level: 'silent' }),
           connectTimeoutMs: 60000,
@@ -214,7 +258,12 @@ class WhatsappPublisher {
           getMessage: async (key) => {
             return undefined;
           }
-        });
+        };
+        if (version) {
+          socketConfig.version = version;
+        }
+
+        this.sock = makeWASocket(socketConfig);
 
         this.sock.ev.on('creds.update', async () => {
             try {
@@ -287,11 +336,7 @@ class WhatsappPublisher {
                 this.initStatus = 'Sessão Inválida (Limpando...)';
                 const { db } = require('../database/init');
                 db.run('DELETE FROM sessions', []).catch(() => {});
-                try {
-                    if (fs.existsSync(this.authPath)) {
-                        fs.rmSync(this.authPath, { recursive: true, force: true });
-                    }
-                } catch (e) {}
+                this.clearLocalAuthFiles();
                 this.addLog('⚠️ Sessão limpa devido a logout. Reiniciando para novo pareamento...');
                 this.reconnectTimeout = setTimeout(() => this.initialize(), 5000);
             }
@@ -334,6 +379,7 @@ class WhatsappPublisher {
 
   async disconnectAndResetSession() {
       this.isReady = false;
+      this.isInitializing = false;
       this.latestQr = null;
       this.latestPairingCode = null;
       this._cachedGroupId = null;
@@ -344,22 +390,21 @@ class WhatsappPublisher {
       this.initStatus = 'Sessão resetada. Gerando novo QR Code...';
       this.addLog('🔄 Desconectando e limpando sessão corrompida do WhatsApp...');
 
+      if (this.reconnectTimeout) {
+          clearTimeout(this.reconnectTimeout);
+          this.reconnectTimeout = null;
+      }
+
       if (this.sock) {
           try {
+              this.sock.ev.removeAllListeners();
               this.sock.end(undefined);
           } catch (e) {}
           this.sock = null;
       }
 
-      // Limpa pasta local
-      try {
-          if (fs.existsSync(this.authPath)) {
-              fs.rmSync(this.authPath, { recursive: true, force: true });
-              fs.mkdirSync(this.authPath, { recursive: true });
-          }
-      } catch (e) {
-          logger.warn('Erro ao limpar pasta auth:', e.message);
-      }
+      // Limpa conteúdo interno da pasta auth sem apagar o diretório raiz (compatível com container nonroot)
+      this.clearLocalAuthFiles();
 
       // Limpa sessão no banco
       try {

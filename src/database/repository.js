@@ -26,25 +26,25 @@ const extractShopeeId = (link) => {
 const extractImageId = (url) => {
     if (!url || typeof url !== 'string') return null;
     const clean = url.split('?')[0].split('#')[0];
-    
+
     // Mercado Livre
     if (clean.includes('mlstatic.com')) {
         const match = clean.match(/D_(?:NQ|Q)_NP_(?:2X_)?([a-zA-Z0-9_-]+)-[a-zA-Z0-9]+\.[a-zA-Z0-9]+$/i);
         if (match) return match[1];
-        
+
         const parts = clean.split('/');
         const filename = parts[parts.length - 1];
         const baseMatch = filename.match(/^(.+)-[a-zA-Z0-9]+\.[a-zA-Z0-9]+$/i);
         if (baseMatch) return baseMatch[1];
         return filename;
     }
-    
+
     // Shopee
     if (clean.includes('shopee.com') || clean.includes('susercontent.com')) {
         const parts = clean.split('/');
         return parts[parts.length - 1] || clean;
     }
-    
+
     // Outros
     const parts = clean.split('/');
     return parts[parts.length - 1] || clean;
@@ -68,15 +68,15 @@ const titlesAreVerySimilar = (t1, t2) => {
     const norm1 = normalizeTitle(t1);
     const norm2 = normalizeTitle(t2);
     if (!norm1 || !norm2) return false;
-    
+
     if (norm1 === norm2) return true;
-    
+
     // Filtra palavras curtas e stop words, convertendo para um Set de palavras únicas
     const words1 = new Set(norm1.split(' ').filter(w => w.length > 1 && !stopWords.has(w)));
     const words2 = new Set(norm2.split(' ').filter(w => w.length > 1 && !stopWords.has(w)));
-    
+
     if (words1.size === 0 || words2.size === 0) return false;
-    
+
     // Encontra a interseção de termos exclusivos
     let commonCount = 0;
     for (const w of words1) {
@@ -84,10 +84,10 @@ const titlesAreVerySimilar = (t1, t2) => {
             commonCount++;
         }
     }
-    
+
     const minLength = Math.min(words1.size, words2.size);
     const similarity = commonCount / minLength;
-    
+
     // 75% de similaridade das palavras-chave relevantes
     return similarity >= 0.75;
 };
@@ -102,14 +102,14 @@ const saveProduct = async (product) => {
     try {
         const originalLink = product.originalLink || product.link || '';
         const cleanNewLink = cleanLink(originalLink);
-        
+
         // Busca o histórico de produtos recentes para checagem robusta em JS
         const existingProducts = await db.all("SELECT id, title, link, original_link, image_url FROM products");
-        
+
         const normNewTitle = normalizeTitle(product.title);
         const newMlbId = extractMlbId(originalLink);
         const newShopeeId = extractShopeeId(originalLink) || extractShopeeId(product.id);
-        
+
         for (const p of existingProducts) {
             // 1. Checagem por MLB ID
             if (newMlbId && (extractMlbId(p.original_link) === newMlbId || extractMlbId(p.link) === newMlbId)) {
@@ -122,7 +122,7 @@ const saveProduct = async (product) => {
                 logger.info(`[SaveProduct] Produto duplicado ignorado (mesmo Shopee ID no histórico). ID novo: ${product.id}, ID existente: ${p.id}`);
                 return 0;
             }
-            
+
             // 2. Checagem por título normalizado ou muito similar
             if (normNewTitle) {
                 const normExisting = normalizeTitle(p.title);
@@ -131,7 +131,7 @@ const saveProduct = async (product) => {
                     return 0;
                 }
             }
-            
+
             // 3. Checagem por links limpos (sem parâmetros de busca/query)
             if (cleanNewLink && (cleanLink(p.original_link) === cleanNewLink || cleanLink(p.link) === cleanNewLink)) {
                 logger.info(`[SaveProduct] Produto duplicado ignorado (link idêntico no histórico). ID novo: ${product.id}, ID existente: ${p.id}`);
@@ -286,7 +286,7 @@ const getNextApprovedItem = async () => {
             const itemMlbId = extractMlbId(item.original_link || item.link);
             const itemShopeeId = extractShopeeId(item.original_link || item.link) || extractShopeeId(item.product_id);
             const itemNormTitle = normalizeTitle(item.title);
- 
+
             let isDup = false;
             for (const p of publishedProducts) {
                 const pCleanLink = cleanLink(p.original_link || p.link);
@@ -643,7 +643,16 @@ const getUserByEmail = async (email) => {
             "SELECT id, email, password_hash as passwordHash, role, created_at as createdAt, updated_at as updatedAt FROM users WHERE LOWER(email) = ?",
             [clean]
         );
-        return row || null;
+        if (!row) return null;
+        // Normaliza aliases em minúsculo retornados pelo PostgreSQL (pg)
+        return {
+            id: row.id,
+            email: row.email,
+            passwordHash: row.passwordHash || row.password_hash || row.passwordhash || null,
+            role: row.role || 'admin',
+            createdAt: row.createdAt || row.created_at || row.createdat || null,
+            updatedAt: row.updatedAt || row.updated_at || row.updatedat || null
+        };
     } catch (e) {
         logger.error("[Repository] Erro ao buscar usuário por email/username: " + e.message);
         return null;
@@ -879,38 +888,38 @@ const clearOAuthTokens = async () => {
 };
 
 module.exports = {
-  saveProduct,
-  getProductById,
-  getAllProductsBasic,
-  enqueueProduct,
-  getQueue,
-  updateQueueStatus,
-  getNextApprovedItem,
-  getNextApprovedItemByNiche,
-  deleteProductAndQueueItem,
-  clearQueue,
-  clearQueueOnly,
-  resetSendingStatus,
-  resetStuckSendingItems,
-  pruneOldProducts,
-  getSetting,
-  setSetting,
-  saveCoupon,
-  saveCouponsBatch,
-  getActiveCoupons,
-  getCouponByCode,
-  deactivateExpiredCoupons,
-  pruneOldCoupons,
-  purgeObsoleteProductsAndCoupons,
-  getUserByEmail,
-  saveOrUpdateUser,
-  updateUserEmail,
-  countUsers,
-  seedInitialProductsIfEmpty,
-  seedNicheProductsIfEmpty,
-  purgeSeedProducts,
-  saveOAuthTokens,
-  getOAuthTokens,
-  getSafeOAuthStatus,
-  clearOAuthTokens
+    saveProduct,
+    getProductById,
+    getAllProductsBasic,
+    enqueueProduct,
+    getQueue,
+    updateQueueStatus,
+    getNextApprovedItem,
+    getNextApprovedItemByNiche,
+    deleteProductAndQueueItem,
+    clearQueue,
+    clearQueueOnly,
+    resetSendingStatus,
+    resetStuckSendingItems,
+    pruneOldProducts,
+    getSetting,
+    setSetting,
+    saveCoupon,
+    saveCouponsBatch,
+    getActiveCoupons,
+    getCouponByCode,
+    deactivateExpiredCoupons,
+    pruneOldCoupons,
+    purgeObsoleteProductsAndCoupons,
+    getUserByEmail,
+    saveOrUpdateUser,
+    updateUserEmail,
+    countUsers,
+    seedInitialProductsIfEmpty,
+    seedNicheProductsIfEmpty,
+    purgeSeedProducts,
+    saveOAuthTokens,
+    getOAuthTokens,
+    getSafeOAuthStatus,
+    clearOAuthTokens
 };

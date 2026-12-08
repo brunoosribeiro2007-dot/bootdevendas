@@ -1,3 +1,6 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const env = require('../config/env');
 const logger = require('../config/logger');
 
@@ -10,13 +13,57 @@ let USE_POSTGRES = !!env.databaseUrl;
 let pool = null;
 let sqliteDb = null;
 let sqliteDdlExecuted = false;
+let dbInitPromise = null;
+let dbInitialized = false;
+
+const isWritableSqliteTarget = (filePath) => {
+    if (filePath === ':memory:') return true;
+    try {
+        const resolved = path.resolve(filePath);
+        const dir = path.dirname(resolved);
+        fs.mkdirSync(dir, { recursive: true });
+        if (fs.existsSync(resolved)) {
+            const fd = fs.openSync(resolved, 'r+');
+            fs.closeSync(fd);
+            return true;
+        }
+        const probe = path.join(dir, `.write_probe_${process.pid}_${Date.now()}`);
+        fs.writeFileSync(probe, '');
+        fs.unlinkSync(probe);
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
+const resolveWritableDbPath = (configuredPath) => {
+    const target = configuredPath || './database.sqlite';
+    if (target === ':memory:') return target;
+
+    const resolvedTarget = path.resolve(target);
+    if (isWritableSqliteTarget(resolvedTarget)) {
+        return resolvedTarget;
+    }
+
+    const baseName = path.basename(resolvedTarget) || 'database.sqlite';
+    const dataFallback = path.join(process.cwd(), 'data', baseName);
+    if (dataFallback !== resolvedTarget && isWritableSqliteTarget(dataFallback)) {
+        logger.warn(`⚠️ Caminho SQLite "${resolvedTarget}" sem permissão de escrita; usando "${dataFallback}".`);
+        return dataFallback;
+    }
+
+    const tmpFallback = path.join(os.tmpdir(), baseName);
+    logger.warn(`⚠️ Caminho SQLite "${resolvedTarget}" sem permissão de escrita; usando diretório temporário "${tmpFallback}".`);
+    return tmpFallback;
+};
 
 const initSqlite = () => {
     if (!sqliteDb) {
         const Database = require('better-sqlite3');
-        sqliteDb = new Database(env.dbPath, { timeout: 10000 });
+        const writablePath = resolveWritableDbPath(env.dbPath);
+        sqliteDb = new Database(writablePath, { timeout: 10000 });
         sqliteDb.pragma('journal_mode = WAL');
-        logger.info('🗃️  Modo: SQLite local (com busy_timeout de 10s)');
+        logger.info(`🗃️  Modo: SQLite local (${writablePath}, busy_timeout de 10s)`);
     }
     return sqliteDb;
 };
@@ -49,6 +96,18 @@ if (USE_POSTGRES) {
     initSqlite();
 }
 
+const isTransientPgError = (pgErr) => {
+    const code = pgErr?.code || '';
+    const msg = pgErr?.message || '';
+    return code === 'XX000' ||
+        code === 'ECONNREFUSED' ||
+        code === 'ETIMEDOUT' ||
+        code === 'ECONNRESET' ||
+        msg.includes('ENOTFOUND') ||
+        msg.includes('not found') ||
+        msg.includes('timeout');
+};
+
 // Adaptador unificado — mesma interface para Postgres e SQLite
 const db = {
     run: async (query, params = []) => {
@@ -60,7 +119,7 @@ const db = {
                     const res = await pool.query(pgQuery, params);
                     return { rowCount: res.rowCount };
                 } catch (pgErr) {
-                    if (pgErr.code === 'XX000' || pgErr.code === 'ECONNREFUSED' || pgErr.message?.includes('ENOTFOUND') || pgErr.message?.includes('not found')) {
+                    if (isTransientPgError(pgErr)) {
                         logger.warn(`⚠️ Supabase indisponível (${pgErr.message}). Chaveando permanentemente para SQLite local.`);
                         USE_POSTGRES = false;
                         initSqlite();
@@ -91,7 +150,7 @@ const db = {
                     const res = await pool.query(pgQuery, params);
                     return res.rows[0];
                 } catch (pgErr) {
-                    if (pgErr.code === 'XX000' || pgErr.code === 'ECONNREFUSED' || pgErr.message?.includes('ENOTFOUND') || pgErr.message?.includes('not found')) {
+                    if (isTransientPgError(pgErr)) {
                         logger.warn(`⚠️ Supabase indisponível (${pgErr.message}). Chaveando permanentemente para SQLite local.`);
                         USE_POSTGRES = false;
                         initSqlite();
@@ -120,7 +179,7 @@ const db = {
                     const res = await pool.query(pgQuery, params);
                     return res.rows;
                 } catch (pgErr) {
-                    if (pgErr.code === 'XX000' || pgErr.code === 'ECONNREFUSED' || pgErr.message?.includes('ENOTFOUND') || pgErr.message?.includes('not found')) {
+                    if (isTransientPgError(pgErr)) {
                         logger.warn(`⚠️ Supabase indisponível (${pgErr.message}). Chaveando permanentemente para SQLite local.`);
                         USE_POSTGRES = false;
                         initSqlite();
@@ -313,7 +372,7 @@ const ensureSqliteDDL = () => {
     }
 };
 
-const initializeDB = async () => {
+const runInitializeDB = async () => {
     try {
         if (USE_POSTGRES) {
             try {
@@ -501,11 +560,39 @@ const initializeDB = async () => {
             }
         } catch (cleanErr) {}
 
+        dbInitialized = true;
         logger.info('✅ Banco de dados inicializado com sucesso.');
     } catch (err) {
         logger.error('❌ Erro ao inicializar banco de dados:', err.message);
         throw err;
     }
+};
+
+const initializeDB = () => {
+    dbInitPromise = runInitializeDB().catch((err) => {
+        dbInitPromise = null;
+        throw err;
+    });
+    return dbInitPromise;
+};
+
+const waitUntilReady = async (timeoutMs = 5000) => {
+    if (dbInitialized) return true;
+    if (!USE_POSTGRES) {
+        ensureSqliteDDL();
+        dbInitialized = true;
+        return true;
+    }
+    if (!dbInitPromise) {
+        initializeDB().catch(() => {});
+    }
+    if (dbInitPromise) {
+        await Promise.race([
+            dbInitPromise.catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, timeoutMs))
+        ]);
+    }
+    return dbInitialized;
 };
 
 const saveSessionFile = async (id, data) => {
@@ -548,4 +635,4 @@ const getAllSessionFiles = async () => {
     }
 };
 
-module.exports = { db, pool, initializeDB, saveSessionFile, deleteSessionFile, getAllSessionFiles, isPostgres: () => USE_POSTGRES };
+module.exports = { db, pool, initializeDB, waitUntilReady, saveSessionFile, deleteSessionFile, getAllSessionFiles, isPostgres: () => USE_POSTGRES };

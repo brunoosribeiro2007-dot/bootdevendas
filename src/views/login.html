@@ -455,14 +455,45 @@
             }
         }
 
-        // Verifica se é o primeiro acesso (sem usuários ainda)
+        function showError(msg) {
+            successAlert.style.display = 'none';
+            errorMsg.textContent = msg;
+            errorAlert.style.display = 'flex';
+        }
+
+        function setRegisterAvailable(available) {
+            const regBtn = document.getElementById('tab-register-btn');
+            const toggleLinks = document.querySelectorAll('.toggle-link');
+            if (!available) {
+                if (regBtn) regBtn.style.display = 'none';
+                toggleLinks.forEach((link) => { link.style.display = 'none'; });
+                switchTab('login');
+            } else {
+                if (regBtn) regBtn.style.display = 'flex';
+                toggleLinks.forEach((link) => { link.style.display = 'block'; });
+            }
+        }
+
+        // Verifica parâmetros da URL e se é o primeiro acesso (sem usuários ainda)
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('error')) {
+            showError('Usuário/e-mail ou senha incorretos.');
+        } else if (urlParams.has('error_register')) {
+            switchTab('register');
+            showError(urlParams.get('error_register'));
+        }
+
         async function checkAuthStatus() {
             try {
-                const res = await fetch('/api/auth/status');
+                const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
                 const data = await res.json();
                 if (data && !data.hasUsers) {
                     firstBanner.style.display = 'flex';
+                    setRegisterAvailable(true);
                     switchTab('register');
+                } else {
+                    firstBanner.style.display = 'none';
+                    setRegisterAvailable(false);
                 }
             } catch (e) {}
         }
@@ -476,6 +507,12 @@
             const username = document.getElementById('login-username').value.trim();
             const password = document.getElementById('login-password').value;
             const btn = document.getElementById('btn-login-submit');
+            const defaultBtnHtml = '<span>Entrar no Painel</span><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>';
+
+            if (!username || !password) {
+                showError('Por favor, informe seu usuário ou e-mail e senha.');
+                return;
+            }
 
             btn.disabled = true;
             btn.innerHTML = '<span>Verificando...</span>';
@@ -483,24 +520,26 @@
             try {
                 const res = await fetch('/login', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                     body: JSON.stringify({ username, password })
                 });
-                const data = await res.json();
+                const rawText = await res.text();
+                let data = {};
+                try { data = JSON.parse(rawText); } catch (_) {}
+
                 if (res.ok && data.success) {
                     btn.innerHTML = '<span>✅ Conectando...</span>';
                     window.location.href = data.redirect || '/qr';
                 } else {
-                    errorMsg.textContent = data.error || 'Credenciais inválidas.';
-                    errorAlert.style.display = 'flex';
+                    showError(data.error || `Credenciais inválidas (HTTP ${res.status}).`);
                     btn.disabled = false;
-                    btn.innerHTML = '<span>Entrar no Painel</span><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>';
+                    btn.innerHTML = defaultBtnHtml;
                 }
             } catch (err) {
-                errorMsg.textContent = 'Erro ao processar login. Tente novamente.';
-                errorAlert.style.display = 'flex';
+                showError('Erro de conexão ao processar login. Tente novamente.');
                 btn.disabled = false;
-                btn.innerHTML = '<span>Entrar no Painel</span>';
+                btn.innerHTML = defaultBtnHtml;
             }
         });
 
@@ -513,10 +552,20 @@
             const password = document.getElementById('reg-password').value;
             const confirmPassword = document.getElementById('reg-confirm').value;
             const btn = document.getElementById('btn-reg-submit');
+            const defaultBtnHtml = '<span>Cadastrar e Acessar Painel</span><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:18px;height:18px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>';
+
+            if (!username || username.length < 3) {
+                showError('O usuário ou e-mail deve ter no mínimo 3 caracteres.');
+                return;
+            }
+
+            if (!password || password.length < 6) {
+                showError('A senha deve conter no mínimo 6 caracteres.');
+                return;
+            }
 
             if (password !== confirmPassword) {
-                errorMsg.textContent = 'As senhas informadas não coincidem.';
-                errorAlert.style.display = 'flex';
+                showError('As senhas informadas não coincidem.');
                 return;
             }
 
@@ -526,24 +575,31 @@
             try {
                 const res = await fetch('/register', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                     body: JSON.stringify({ username, password, confirmPassword })
                 });
-                const data = await res.json();
+                const rawText = await res.text();
+                let data = {};
+                try { data = JSON.parse(rawText); } catch (_) {}
+
                 if (res.ok && data.success) {
+                    successMsg.textContent = 'Conta criada e salva com sucesso!';
+                    successAlert.style.display = 'flex';
                     btn.innerHTML = '<span>✅ Conta criada! Entrando...</span>';
                     window.location.href = data.redirect || '/qr';
                 } else {
-                    errorMsg.textContent = data.error || 'Erro ao realizar cadastro.';
-                    errorAlert.style.display = 'flex';
+                    showError(data.error || `Erro ao realizar cadastro (HTTP ${res.status}).`);
                     btn.disabled = false;
-                    btn.innerHTML = '<span>Cadastrar e Acessar Painel</span>';
+                    btn.innerHTML = defaultBtnHtml;
+                    if (res.status === 403) {
+                        await checkAuthStatus();
+                    }
                 }
             } catch (err) {
-                errorMsg.textContent = 'Erro de conexão ao cadastrar.';
-                errorAlert.style.display = 'flex';
+                showError('Erro de conexão ao cadastrar. Tente novamente.');
                 btn.disabled = false;
-                btn.innerHTML = '<span>Cadastrar e Acessar Painel</span>';
+                btn.innerHTML = defaultBtnHtml;
             }
         });
     </script>

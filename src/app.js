@@ -13,7 +13,14 @@ const QRCode = require('qrcode');
 const routes = require('./routes');
 const env = require('./config/env');
 const logger = require('./config/logger');
+const dbInit = require('./database/init');
 const repository = require('./database/repository');
+
+const ensureDbReady = async () => {
+  if (typeof dbInit.waitUntilReady === 'function') {
+    await dbInit.waitUntilReady();
+  }
+};
 
 const app = express();
 
@@ -163,7 +170,8 @@ function parseCookies(cookieHeader) {
 }
 
 function setSessionCookie(req, res, token) {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const isHttps = req.secure || forwardedProto === 'https';
   const maxAgeSec = Math.floor(SESSION_MAX_AGE_MS / 1000);
   const flags = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -253,6 +261,7 @@ const authMiddleware = async (req, res, next) => {
 
 app.get('/api/auth/status', async (req, res) => {
   try {
+    await ensureDbReady();
     const totalUsers = await repository.countUsers();
     res.json({ hasUsers: totalUsers > 0, count: totalUsers });
   } catch (err) {
@@ -290,25 +299,29 @@ app.post('/login', async (req, res) => {
 
   let isAuthenticated = false;
   let loggedUser = identifier;
+  let dbUserFound = null;
 
   try {
-    const user = await repository.getUserByEmail(identifier);
-    if (user && user.passwordHash && verifyPassword(inputPass, user.passwordHash)) {
+    await ensureDbReady();
+    dbUserFound = await repository.getUserByEmail(identifier);
+    if (dbUserFound && dbUserFound.passwordHash && verifyPassword(inputPass, dbUserFound.passwordHash)) {
       isAuthenticated = true;
-      loggedUser = user.email;
+      loggedUser = dbUserFound.email;
     }
   } catch (err) {
     logger.warn('Erro ao consultar usuário no banco durante login:', err.message);
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !dbUserFound) {
     const envAdmin = getEnvAdminCredentials();
     if (envAdmin.user && envAdmin.pass && timingSafeEqualStr(identifier, envAdmin.user) && timingSafeEqualStr(inputPass, envAdmin.pass)) {
       isAuthenticated = true;
       loggedUser = envAdmin.user;
       try {
         await repository.saveOrUpdateUser(loggedUser, hashPassword(inputPass));
-      } catch (e) {}
+      } catch (e) {
+        logger.warn('Aviso ao sincronizar usuário admin de ambiente no banco:', e.message);
+      }
     }
   }
 
@@ -337,9 +350,12 @@ app.post('/login', async (req, res) => {
 
 app.post('/register', async (req, res) => {
   const { username, email, password, confirmPassword } = req.body || {};
-  const isJsonRequest = req.is('json') || (req.headers.accept && req.headers.accept.includes('application/json'));
+  const isJsonRequest = req.is('json') ||
+    (req.headers.accept && req.headers.accept.includes('application/json')) ||
+    req.headers['x-requested-with'] === 'XMLHttpRequest';
 
   try {
+    await ensureDbReady();
     const totalUsers = await repository.countUsers();
     if (totalUsers > 0) {
       const error = 'Cadastro desabilitado: já existe um administrador configurado.';
@@ -473,11 +489,26 @@ app.post('/api/auth/change-credentials', async (req, res) => {
   }
 
   try {
+    await ensureDbReady();
     if (newPassword) {
+      if (cleanNewEmail !== currentUser && typeof repository.updateUserEmail === 'function') {
+        await repository.updateUserEmail(currentUser, cleanNewEmail);
+      }
       const hashed = hashPassword(newPassword);
       await repository.saveOrUpdateUser(cleanNewEmail, hashed, 'admin');
-    } else if (cleanNewEmail !== currentUser && typeof repository.updateUserEmail === 'function') {
-      await repository.updateUserEmail(currentUser, cleanNewEmail);
+    } else if (cleanNewEmail !== currentUser) {
+      let renamed = false;
+      if (typeof repository.updateUserEmail === 'function') {
+        renamed = await repository.updateUserEmail(currentUser, cleanNewEmail);
+      }
+      if (!renamed) {
+        const envAdmin = getEnvAdminCredentials();
+        if (envAdmin.pass) {
+          await repository.saveOrUpdateUser(cleanNewEmail, hashPassword(envAdmin.pass), 'admin');
+        } else {
+          return res.status(400).json({ error: 'Informe também a nova senha para salvar seu acesso no banco.' });
+        }
+      }
     }
 
     const token = createSessionToken(cleanNewEmail);

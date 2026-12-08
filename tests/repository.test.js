@@ -162,4 +162,23 @@ describe('Repository Duplicate Prevention', () => {
             expect(db.run).toHaveBeenCalledWith('DELETE FROM queue WHERE id = ?', [1]);
         });
     });
+
+    describe('Postgres lowercase alias compatibility for users', () => {
+        test('getUserByEmail normalizes lowercase passwordhash/createdat fields from pg driver', async () => {
+            db.get.mockResolvedValueOnce({
+                id: 7,
+                email: 'pguser@test.local',
+                passwordhash: 'salt123:hash456',
+                role: 'admin',
+                createdat: '2026-12-07T00:00:00Z',
+                updatedat: '2026-12-07T00:00:00Z'
+            });
+
+            const user = await repository.getUserByEmail('PgUser@Test.Local');
+            expect(user).not.toBeNull();
+            expect(user.passwordHash).toBe('salt123:hash456');
+            expect(user.createdAt).toBe('2026-12-07T00:00:00Z');
+            expect(user.updatedAt).toBe('2026-12-07T00:00:00Z');
+        });
+    });
 });
