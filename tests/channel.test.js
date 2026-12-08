@@ -207,4 +207,28 @@ describe('WhatsApp Channel and Multi-Destination Integration Tests', () => {
         expect(res.body.success).toBe(true);
         expect(whatsappPublisher.sock.sendMessage).toHaveBeenCalledTimes(2);
     });
+
+    test('10. getDestinationInfo deve resolver destinos por nicho (WHATSAPP_GROUP_CASA / PC_GAMER) quando target geral estiver vazio', async () => {
+        const origTargetGroup = env.whatsappTargetGroup;
+        const origTargetChannel = env.whatsappTargetChannel;
+        const origCasa = env.whatsappGroupCasa;
+        const origPc = env.whatsappGroupPcGamer;
+
+        env.whatsappTargetGroup = '';
+        env.whatsappTargetChannel = '';
+        env.whatsappGroupCasa = '120363429298492381@g.us';
+        env.whatsappGroupPcGamer = '120363429098602670@g.us';
+
+        const info = await whatsappPublisher.getDestinationInfo();
+
+        env.whatsappTargetGroup = origTargetGroup;
+        env.whatsappTargetChannel = origTargetChannel;
+        env.whatsappGroupCasa = origCasa;
+        env.whatsappGroupPcGamer = origPc;
+
+        expect(info.count).toBe(2);
+        expect(info.type).toBe('multi');
+        expect(info.id).toContain('120363429298492381@g.us');
+        expect(info.id).toContain('120363429098602670@g.us');
+    });
 });

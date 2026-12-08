@@ -745,6 +745,11 @@ class WhatsappPublisher {
         targetGroup = env.whatsappGroupCasa || targetGroup;
         targetChannel = env.whatsappChannelCasa || targetChannel;
       }
+    } else if (!targetChannel && !targetGroup) {
+      const nicheChannels = [env.whatsappChannelCasa, env.whatsappChannelPcGamer].filter(Boolean);
+      const nicheGroups = [env.whatsappGroupCasa, env.whatsappGroupPcGamer].filter(Boolean);
+      if (nicheChannels.length > 0) targetChannel = nicheChannels.join(', ');
+      if (nicheGroups.length > 0) targetGroup = nicheGroups.join(', ');
     }
 
     const destinations = [];
