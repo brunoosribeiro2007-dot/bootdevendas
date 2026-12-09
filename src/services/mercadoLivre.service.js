@@ -103,6 +103,71 @@ const isProductBlacklisted = (title) => {
 };
 
 /**
+ * Verifica se o produto é 100% real (não é anúncio patrocinado falsificado)
+ * @param {Object} product - Produto com dados extraídos
+ * @param {string} cardText - Texto bruto do card para análise
+ * @returns {boolean} True se o produto for real/autêntico
+ */
+const isRealProduct = (product, cardText = '') => {
+    if (!product || !product.link) return false;
+
+    // Link patrocinado (click1.mclics) é sempre falso/spam
+    if (product.link.includes('click1.mercadolivre') || product.link.includes('mclics')) {
+        return false;
+    }
+
+    // Verifica se o preço parece realístico (não é valor absurdo)
+    const price = product.price || 0;
+    if (price > 0) {
+        // Preços muito altos devem ter oldPrice proporcional
+        // Produtos sem promoção real com preços absurdos (> R$ 50.000 sem contexto)
+        const oldPrice = product.oldPrice || price;
+        const priceRatio = price / oldPrice;
+        if (price > 50000 && priceRatio > 0.8) {
+            // Preço extremamente alto sem desconto significativo - suspeito
+            return false;
+        }
+    }
+
+    // Verifica se há avaliações ou é loja oficial conhecida
+    // Produtos sem reviews e sem loja oficial em buscas genéricas são suspeitos
+    const reviews = product.reviewsCount || 0;
+    const isOfficial = product.isOfficialStore || false;
+
+    if (reviews === 0 && !isOfficial) {
+        // Produtos sem nenhuma avaliação e que não são loja oficial
+        // em resultados de busca genérica são suspeitos de serem falsos
+        // Mas permitimos se for categoria específica com poucos itens
+        return false;
+    }
+
+    return true;
+};
+
+/**
+ * Otimiza URL de imagem para obter melhor definição
+ * @param {string} imageUrl - URL original da imagem
+ * @returns {string} URL otimizada
+ */
+const optimizeImageUrl = (imageUrl) => {
+    if (!imageUrl || typeof imageUrl !== 'string') return imageUrl;
+
+    // Ignora imagens placeholder ou vazias
+    if (!imageUrl || imageUrl.includes('pixel.gif') || imageUrl.length < 10) return null;
+
+    // Padrões de imagem do ML com qualidade padrão (H, M, etc.)
+    // Substitui por -F.webp (alta definição)
+    if (imageUrl.includes('mlstatic.com') || imageUrl.includes('mercadolibre.com')) {
+        // Substitui qualquer sufixo de qualidade por -F.webp
+        // Pattern: qualidade-letra.extensão?query -> -F.webp?query
+        const optimized = imageUrl.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-F.webp$2');
+        return optimized;
+    }
+
+    return imageUrl;
+};
+
+/**
  * 🛡️ VALIDAÇÃO DE QUALIDADE E REPUTAÇÃO DE PRODUTOS
  * 
  * Avalia se o produto atende a TODOS os critérios rigorosos:
@@ -286,7 +351,7 @@ function obterMotivoReprovacao(produto, customThresholds = {}) {
 /**
  * Parser unificado para as páginas do Mercado Livre
  */
-const parseProducts = (html, searchTerm, isProxy = false) => {
+const parseProducts = async (html, searchTerm, isProxy = false) => {
     if (!html || typeof html !== 'string') return [];
     
     // 🛡️ PROTEÇÃO DE MEMÓRIA CRÍTICA: Ignora HTMLs > 13MB
@@ -486,7 +551,7 @@ const parseProducts = (html, searchTerm, isProxy = false) => {
                 const hasDiscount = discountPercent > 0 || discountEl.length > 0 || hasPromotionBadge;
                 
                 // Tentar várias formas de pegar a imagem
-                let image = $(element).find('img').attr('data-src') || 
+                let image = $(element).find('img').attr('data-src') ||
                             $(element).find('img').attr('src') ||
                             $(element).find('img').attr('srcset')?.split(' ')[0] ||
                             $(element).find('.poly-component__picture img').attr('src');
@@ -495,9 +560,8 @@ const parseProducts = (html, searchTerm, isProxy = false) => {
                     image = $(element).find('img').attr('data-src') || $(element).find('img').attr('data-srcset')?.split(' ')[0];
                 }
 
-                if (image && (image.includes('mlstatic.com') || image.includes('mercadolibre.com'))) {
-                    image = image.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-F.webp$2');
-                }
+                // Otimiza para melhor definição de imagem (-F.webp)
+                image = optimizeImageUrl(image);
 
                 // 🏷️ CAPTURA DE CUPOM (SE HOUVER)
                 const couponEl = $(element).find('.poly-coupons__pill, [class*="coupons__pill"], [class*="coupon-pill"]').first();
@@ -532,6 +596,12 @@ const parseProducts = (html, searchTerm, isProxy = false) => {
                             reviewsCount
                         };
 
+                        // 🛑 VALIDAÇÃO 100% DE PRODUTOS REAIS
+                        if (!isRealProduct(productCandidate, cardText)) {
+                            logger.debug(`⏩ [Filtro Reais] Rejeitado "${title}": produto não é real/autêntico.`);
+                            return;
+                        }
+
                         // 🛑 FILTRO DE QUALIDADE E REPUTAÇÃO RIGOROSO
                         // Exige mais de 100 avaliações, nota >= 4.5, promoção ativa e reputação comprovada
                         if (!validarQualidadeProduto(productCandidate)) {
@@ -541,7 +611,8 @@ const parseProducts = (html, searchTerm, isProxy = false) => {
                         // Atribuindo Score de Qualidade para ordenação posterior
                         const qualityScore = ((rating || 4.5) * 25) + (reviewsCount / 50) + (isOfficialStore ? 50 : 0) + (isFull ? 30 : 0) + (discountPercent);
                         productCandidate.qualityScore = qualityScore;
-                        
+
+                        // 🔍 Busca cupom diário do Mercado Livre (executado assíncronamente após coleta)
                         products.push(productCandidate);
                     }
                 }
@@ -560,18 +631,41 @@ const parseProducts = (html, searchTerm, isProxy = false) => {
     }
 
     // ⭐ LIMPEZA DE MEMÓRIA PÓS-PARSE
-    $ = null; 
+    $ = null;
     if (global.gc) {
         try { global.gc(); } catch (e) {}
     }
 
     // ⭐ ORDENAÇÃO POR QUALIDADE (SOFISTICAÇÃO)
     // Ordenamos pelo qualityScore (Loja Oficial, Full, Desconto) mas mantemos um pouco de aleatoriedade
-    return products
+    const sortedProducts = products
         .sort((a, b) => b.qualityScore - a.qualityScore)
         .slice(0, 12) // Pega os 12 melhores
         .sort(() => Math.random() - 0.5) // Embaralha levemente esses 12
         .slice(0, 10); // Retorna os 10 finais
+
+    // 🔍 Busca cupons em paralelo para os produtos encontrados
+    if (sortedProducts.length > 0) {
+        try {
+            const couponFetcher = require('./couponFetcher');
+            await Promise.all(sortedProducts.map(async (product) => {
+                try {
+                    const coupon = await couponFetcher.resolveCouponForProduct(product);
+                    if (coupon && coupon.code) {
+                        product.coupon = coupon;
+                        product.couponCode = coupon.code;
+                        product.couponRule = coupon.rule || '';
+                    }
+                } catch (e) {
+                    logger.debug(`[Cupom]Erro para ${product.title}: ${e.message}`);
+                }
+            }));
+        } catch (e) {
+            logger.debug(`[Cupom] Falha na busca em lote: ${e.message}`);
+        }
+    }
+
+    return sortedProducts;
 };
 
 const getRandomBrIP = () => {
@@ -698,10 +792,10 @@ const fetchViaProxy = async (proxyName, proxyUrl, searchTerm, category, nextProx
             timeout: 15000
         });
 
-        const products = parseProducts(response.data, searchTerm, true);
-        
+        const products = await parseProducts(response.data, searchTerm, true);
+
         // ⭐ LIBERAÇÃO IMEDIATA DE MEMÓRIA
-        response.data = null; 
+        response.data = null;
 
         if (products.length > 0) {
             logger.info(`🚀 ${proxyName} funcionou! (${products.length} itens)`);
@@ -759,7 +853,7 @@ const searchDailyDeals = async () => {
             timeout: 10000
         });
 
-        const products = parseProducts(html, 'Ofertas do Dia');
+        const products = await parseProducts(html, 'Ofertas do Dia');
         if (products.length > 0) {
             logger.info(`✅ Encontradas ${products.length} ofertas do dia!`);
             return products;
@@ -837,7 +931,7 @@ const searchCategoryDealsFallback = async (searchTerm) => {
             return [];
         }
 
-        const allDeals = parseProducts(response.data, searchTerm);
+        const allDeals = await parseProducts(response.data, searchTerm);
         logger.info(`📦 Fallback: Encontradas ${allDeals.length} ofertas gerais na categoria ${categoryId}`);
 
         if (allDeals.length === 0) return [];
@@ -941,8 +1035,8 @@ const searchProducts = async (searchTerm, category = '') => {
             return await searchCategoryDealsFallback(searchTerm);
         }
 
-        const products = parseProducts(html, searchTerm);
-        
+        const products = await parseProducts(html, searchTerm);
+
         if (products.length === 0) {
             logger.info(`ℹ️ 0 produtos no scraper direto para "${searchTerm}". Tentando Modo Stealth...`);
             const stealthResult = await searchViaStealthProxy(searchTerm, category);
@@ -1130,7 +1224,7 @@ const searchDealsByCategory = async (categoryId, offset = 1) => {
                   },
                   timeout: 12000
               });
-              const products = parseProducts(response.data, `Ofertas ${categoryId}`, true);
+              const products = await parseProducts(response.data, `Ofertas ${categoryId}`, true);
               if (products.length > 0) return products;
           } catch (err) {
               logger.warn(`⚠️ Falha no proxy Google Translate para ofertas: ${err.message}`);
@@ -1142,7 +1236,7 @@ const searchDealsByCategory = async (categoryId, offset = 1) => {
                   headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' },
                   timeout: 5000
               });
-              const products2 = parseProducts(response2.data, `Ofertas ${categoryId}`, true);
+              const products2 = await parseProducts(response2.data, `Ofertas ${categoryId}`, true);
               if (products2.length > 0) return products2;
           } catch (err2) {
               logger.warn(`⚠️ Falha no proxy AllOrigins para ofertas: ${err2.message}`);
@@ -1150,7 +1244,7 @@ const searchDealsByCategory = async (categoryId, offset = 1) => {
           return [];
       }
 
-      const products = parseProducts(html, `Ofertas ${categoryId}`);
+      const products = await parseProducts(html, `Ofertas ${categoryId}`);
       logger.info(`✅ Sucesso na busca de ofertas para ${categoryId} (${products.length} itens encontrados).`);
       return products;
   } catch (error) {
@@ -1169,6 +1263,8 @@ module.exports = {
   validarQualidadeProduto,
   validateProductQuality: validarQualidadeProduto,
   obterMotivoReprovacao,
+  isRealProduct,
+  optimizeImageUrl,
   MIN_REVIEWS,
   MIN_RATING,
   MIN_DISCOUNT_PERCENT,

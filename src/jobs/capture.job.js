@@ -299,6 +299,12 @@ const captureTask = async () => {
         continue;
       }
 
+      // 🛡️ VALIDAÇÃO 100% DE PRODUTOS REAIS (não é anúncio patrocinado falsificado)
+      if (!mlService.isRealProduct(product)) {
+        logger.info(`⏩ [Reais] Produto ignorado: "${product.title}" (não é produto real/autêntico)`);
+        continue;
+      }
+
       // 🛡️ VALIDAÇÃO RIGOROSA DE QUALIDADE E REPUTAÇÃO DO PRODUTO
       // Exige: >= 100 avaliações de compradores, nota média >= 4.5, promoção/desconto ativo e vendedor qualificado
       if (!mlService.validarQualidadeProduto(product)) {
@@ -334,6 +340,11 @@ const captureTask = async () => {
       // Imagem padrão caso o produto venha sem imagem
       if (!product.imageUrl) {
         product.imageUrl = 'https://www.mercadolivre.com.br/menu/img/logo__large_plus.png';
+      }
+
+      // ⭐ Otimiza URL de imagem para melhor definição (-F.webp)
+      if (product.imageUrl) {
+        product.imageUrl = mlService.optimizeImageUrl(product.imageUrl);
       }
 
       try {
