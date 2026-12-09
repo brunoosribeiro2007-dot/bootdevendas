@@ -1005,44 +1005,54 @@ function extractCouponCode(input) {
 
 /**
  * Resolve o cupom mais apropriado para o produto (fluxo de postagem).
- * Prioridade:
- * 1. Cupom diário ativo configurado manualmente pelo usuário.
- * 2. Cupom próprio do produto se veio com código explícito.
- * 3. Melhor cupom diário ativo encontrado no Banco de Dados.
- * 
+ * Prioridade (modo seguro — evita cupons que não se aplicam ao produto):
+ * 1. Cupom diário ativo configurado manualmente pelo usuário no painel (respeitando compra mínima).
+ * 2. Cupom próprio do anúncio do Mercado Livre (100% verificado para o item).
+ * 3. Associação automática por categoria/agregador apenas se AUTO_ATTACH_GENERIC_COUPONS=true.
+ *
  * @param {Object} product
  * @returns {Promise<Object|null>} Objeto com { code, rule, description } ou null.
  */
 async function resolveCouponForProduct(product) {
   try {
-    // 1. Verifica se há cupom ativo manual configurado para hoje
+    const price = product && product.price !== undefined
+      ? (typeof product.price === 'number' ? product.price : parseFloat(product.price) || 0)
+      : 0;
+
+    // 1. Verifica se há cupom ativo manual configurado para hoje no painel
     const activeDailyCode = await getActiveDailyCoupon();
     if (activeDailyCode) {
-      // Busca dados complementares do cupom no banco (regra/descrição) se existirem
       let rule = '';
       let description = '';
+      let minAmount = 0;
       try {
         const found = await repository.getCouponByCode(activeDailyCode);
         if (found) {
           rule = found.rule || found.description || '';
           description = found.description || '';
+          minAmount = Number(found.min_amount) || 0;
         }
       } catch (e) {}
+
+      // Não aplica o cupom manual se o produto não atingir a compra mínima cadastrada
+      if (minAmount > 0 && price > 0 && price < minAmount) {
+        return null;
+      }
 
       return createCouponObject({
         code: activeDailyCode,
         rule,
         description,
+        minAmount,
         source: 'manual_active'
       });
     }
 
-    // 2. Se o próprio anúncio já veio com um cupom real
+    // 2. Se o próprio anúncio do Mercado Livre já veio com cupom real (100% aplicável ao item)
     if (product && product.coupon) {
       const rawCoupon = typeof product.coupon === 'object' ? product.coupon.code : product.coupon;
       const extracted = extractCouponCode(rawCoupon);
       if (extracted && isValidRealCouponCode(extracted)) {
-        // Tenta obter descrição da base e verifica se o cupom não está explicitamente desativado/expirado
         let rule = (typeof product.coupon === 'object' && product.coupon.rule) ? product.coupon.rule : '';
         let description = (typeof product.coupon === 'object' && product.coupon.description) ? product.coupon.description : '';
         let isExpired = false;
@@ -1068,10 +1078,14 @@ async function resolveCouponForProduct(product) {
       }
     }
 
-    // 3. Busca o melhor cupom ativo no banco de dados aplicável ao produto
-    const best = await findBestCouponForProduct(product);
-    if (best) {
-      return best;
+    // 3. Por padrão, NÃO anexa cupons genéricos de agregadores a produtos arbitrários,
+    // pois campanhas do ML costumam restringir cupons a listas fechadas de anúncios.
+    const allowGenericAutoAttach = String(process.env.AUTO_ATTACH_GENERIC_COUPONS || '').trim().toLowerCase() === 'true';
+    if (allowGenericAutoAttach) {
+      const best = await findBestCouponForProduct(product);
+      if (best) {
+        return best;
+      }
     }
 
     return null;

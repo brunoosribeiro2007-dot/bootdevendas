@@ -154,4 +154,22 @@ describe('CouponFetcher Service & Daily Expiration', () => {
     expect(parsed[0].category).toBe('casa');
     expect(parsed[0].source).toBe('promobit_ml');
   });
+
+  test('resolveCouponForProduct não deve chutar cupom de agregador em produto sem cupom próprio', async () => {
+    await couponFetcher.setActiveDailyCoupon(null);
+    const resWithoutCoupon = await couponFetcher.resolveCouponForProduct({
+      title: 'Fritadeira Air Fryer Electrolux 5L',
+      price: 399
+    });
+    expect(resWithoutCoupon).toBeNull();
+
+    const resWithListingCoupon = await couponFetcher.resolveCouponForProduct({
+      title: 'Fritadeira Air Fryer Electrolux 5L',
+      price: 399,
+      coupon: 'MELI15'
+    });
+    expect(resWithListingCoupon).not.toBeNull();
+    expect(resWithListingCoupon.code).toBe('MELI15');
+    expect(resWithListingCoupon.source).toBe('product_announcement');
+  });
 });
