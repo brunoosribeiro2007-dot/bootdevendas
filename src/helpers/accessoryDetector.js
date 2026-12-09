@@ -22,19 +22,22 @@ function isDeceptiveAccessory(produto) {
   const t = title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const price = Number(produto.price) || 0;
 
-  // 0. Películas, Capinhas e Cases Genéricos (Proibido postar em qualquer nicho)
-  if (/\b(pelicula|peliculas|hidrogel|vidro temperado|ceramica fosca|pelicula 3d|pelicula 9d)\b/i.test(t)) {
+  // 0. Películas, Capinhas, Capas e Peças de Reposição Genéricas (Proibido postar em qualquer nicho)
+  if (/\b(peliculas?|hidrogel|vidro temperado|ceramica fosca|pelicula 3d|pelicula 9d)\b/i.test(t)) {
     return true;
   }
-  if (/\b(capa|capinha|case|cases)\s*(para|p\/|de silicone|antishock|antichoque|carteira|tpu|transparente|veludo|magsafe)\b/i.test(t)) {
+  if (/\b(capas?|capinhas?|cases?)\s*(laterais?|lateral|para|p\/|de silicone|antishock|antichoque|carteira|tpu|transparente|veludo|magsafe|protetora)\b/i.test(t)) {
+    return true;
+  }
+  if (/\b(cabo\s*flat|flat\s*j|flat\s*do\s*leitor|leitor\s*optico|peca\s*de\s*reposicao|carcaca|botoes\s*de\s*reposicao|conector\s*de\s*carga)\b/i.test(t)) {
     return true;
   }
 
   // 1. Controles de Videogame (PS5 DualSense, Xbox Controller)
   // Um controle DualSense / Xbox original novo custa no mínimo R$ 250 a R$ 450.
   // Qualquer item abaixo de R$ 150 ou contendo palavras de suporte/capa/grip NÃO é o controle.
-  if (/controle|dualsense/i.test(t) && /ps5|playstation|xbox|switch/i.test(t)) {
-    if (/\b(suporte|base|porta|capa|capinha|case|silicone|skin|adesivo|adesivos|adesiva|grip|grips|protetor|protetores|cabo|dock|charging|estojo|bolsa|extensor|bateria|pilha|parafuso|chassi|carregador|station|anal[oó]gico)\b/i.test(t)) {
+  if (/controle|dualsense/i.test(t) && /ps[2345]|playstation|xbox|switch/i.test(t)) {
+    if (/\b(suportes?|bases?|porta|capas?|capinhas?|cases?|silicone|skins?|adesivos?|adesiva|grips?|protetores?|cabos?|docks?|charging|estojos?|bolsas?|extensores?|baterias?|pilhas?|parafusos?|chassi|carregadores?|station|analogico|borrachas?|botoes|carcacas?|compativel)\b/i.test(t)) {
       return true;
     }
     if (price > 0 && price < 150) {
@@ -42,13 +45,19 @@ function isDeceptiveAccessory(produto) {
     }
   }
 
-  // 2. Consoles de Videogame (PlayStation 5, Xbox Series X/S, Nintendo Switch)
-  // Um console real custa no mínimo R$ 1.500+.
-  if (/playstation\s*5|ps5|xbox\s*series|nintendo\s*switch/i.test(t)) {
-    if (/\b(suporte|base|porta|capa|capinha|case|skin|skins|adesivo|adesivos|adesiva|bolsa|mochila|cooler|fan|faceplate|placa|tampa|painel|cabo|dock|filtro|dust|poeira|hub usb|stand)\b/i.test(t)) {
+  // 2. Consoles de Videogame (PlayStation 2/3/4/5, Xbox, Nintendo Switch)
+  // Um console real atual custa no mínimo R$ 1.200+.
+  if (/playstation\s*[2345]?|ps[2345]|xbox\s*series|xbox\s*one|nintendo\s*switch/i.test(t)) {
+    if (/\b(suportes?|bases?|porta|capas?|capinhas?|cases?|skins?|adesivos?|adesiva|bolsas?|mochilas?|coolers?|fans?|faceplates?|placas?|tampas?|paineis?|painel|laterais?|lateral|cabos?|docks?|filtros?|dust|poeira|hub usb|stand|flat|leitor|carcacas?|reposicao|compativel)\b/i.test(t)) {
+      return true;
+    }
+    if (/ps[23]|playstation\s*[23]\b/i.test(t)) {
       return true;
     }
     if (/console/i.test(t) && price > 0 && price < 1200) {
+      return true;
+    }
+    if (/playstation\s*5|ps5|xbox\s*series|nintendo\s*switch/i.test(t) && !/controle|dualsense|jogo|game|headset|fone/i.test(t) && price > 0 && price < 1200) {
       return true;
     }
   }
@@ -56,7 +65,7 @@ function isDeceptiveAccessory(produto) {
   // 3. Smartphones Top de Linha (iPhone, Galaxy S25 / S24 / S23, Xiaomi)
   // Um smartphone topo de linha custa no mínimo R$ 1.000 a R$ 8.000+.
   if (/\b(galaxy|iphone|smartphone|celular|xiaomi|redmi|poco|motorola)\b/i.test(t)) {
-    if (/\b(capa|capinha|case|cases|pelicula|peliculas|vidro|lente|protetor|protetores|camera|câmera|cabo|carregador|fonte|adaptador|suporte|skin|adesivo|pop\s*socket)\b/i.test(t)) {
+    if (/\b(capas?|capinhas?|cases?|peliculas?|vidro|lentes?|protetores?|camera|câmera|cabos?|carregadores?|fonte|adaptadores?|suportes?|skins?|adesivos?|pop\s*socket)\b/i.test(t)) {
       return true;
     }
     if (/\b(iphone|galaxy\s*s2)\b/i.test(t) && price > 0 && price < 900) {
@@ -67,7 +76,7 @@ function isDeceptiveAccessory(produto) {
   // 4. Smart TVs
   // Uma TV real custa no mínimo R$ 600 a R$ 4.000+.
   if (/smart\s*tv|televis[aã]o|\btv\b/i.test(t)) {
-    if (/\b(suporte|articulado|inclinavel|parede|teto|painel|rack|controle remoto|capa|cabo|cabo hdmi|placa|conversor|antena|led strip|fita led)\b/i.test(t)) {
+    if (/\b(suportes?|articulado|inclinavel|parede|teto|paineis?|painel|rack|controle remoto|capas?|cabos?|cabo hdmi|placas?|conversor|antena|led strip|fita led)\b/i.test(t)) {
       return true;
     }
     if (price > 0 && price < 500) {
@@ -123,9 +132,9 @@ function isDeceptiveAccessory(produto) {
   }
 
   // 9. Produtos cujo título COMEÇA com termos típicos de acessório
-  if (/^(?:kit\s*(?:\d+\s*)?)?(suporte|porta|base|capa|capinha|case|pelicula|adesivo|skin|cabo|adaptador|dissipador)\b/i.test(t)) {
+  if (/^(?:kit\s*(?:\d+\s*)?)?(suportes?|porta|bases?|capas?|capinhas?|cases?|peliculas?|adesivos?|skins?|cabos?|adaptadores?|dissipadores?|tampas?|faceplates?|flat)\b/i.test(t)) {
     // Se não for categoria de suporte doméstico de baixo custo aceitável do nicho Casa
-    if (/ps5|playstation|controle|dualsense|xbox|gamer|iphone|galaxy|celular|tv|monitor|ram|ddr|ssd|nvme/i.test(t)) {
+    if (/ps[2345]|playstation|controle|dualsense|xbox|gamer|iphone|galaxy|celular|tv|monitor|ram|ddr|ssd|nvme|leitor/i.test(t)) {
       return true;
     }
   }

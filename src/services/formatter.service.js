@@ -594,11 +594,12 @@ class FormatterService {
     }
 
     // ─── Consoles e Controles (PS5, DualSense, Xbox) ─────────────────────────
-    const isAccessory = /\b(suporte|base|porta|capa|capinha|case|silicone|skin|adesivo|grip|grips|protetor|cabo|dock|extensor|pelicula|pelicula|lente)\b/i.test(tNorm);
+    const isAccessory = /\b(suportes?|bases?|porta|capas?|capinhas?|cases?|silicone|skins?|adesivos?|grips?|protetores?|cabos?|docks?|extensores?|peliculas?|lentes?|faceplates?|tampas?|carcacas?|laterais?|lateral|flat|leitor|reposicao|compativel)\b/i.test(tNorm);
 
     if (!isAccessory) {
+      if (/\bconsole\b.*(playstation 5|ps5)|(playstation 5|ps5).*\bconsole\b/.test(tNorm)) return 'PLAYSTATION 5 EM PROMOÇÃO';
       if (/controle (sem fio )?(dualsense|ps5)|dualsense/.test(tNorm)) return 'CONTROLE PS5 EM PROMOÇÃO';
-      if (/playstation 5|ps5|console ps5/.test(tNorm)) return 'PLAYSTATION 5 EM PROMOÇÃO';
+      if (/playstation 5|ps5/.test(tNorm)) return 'PLAYSTATION 5 EM PROMOÇÃO';
       if (/xbox (series|one)|console xbox/.test(tNorm)) return 'CONSOLE XBOX EM PROMOÇÃO';
       if (/nintendo switch/.test(tNorm)) return 'NINTENDO SWITCH EM PROMOÇÃO';
       if (/\b(iphone)\b/.test(tNorm)) return 'IPHONE EM PROMOÇÃO';
@@ -606,8 +607,9 @@ class FormatterService {
       if (/\b(xiaomi|redmi|poco)\b/.test(tNorm)) return 'SMARTPHONE XIAOMI EM PROMOÇÃO';
       if (/\b(smartphone|celular)\b/.test(tNorm)) return 'SMARTPHONE EM PROMOÇÃO';
     } else {
-      if (/suporte.*(controle|ps5|dualsense|video game|videogame)/.test(tNorm) || /porta.*controle/.test(tNorm)) return 'SUPORTE PARA CONTROLES';
-      if (/suporte.*tv/.test(tNorm)) return 'SUPORTE PARA SMART TV';
+      if (/suportes?.*(controle|ps5|dualsense|video game|videogame)/.test(tNorm) || /porta.*controle/.test(tNorm)) return 'SUPORTE PARA CONTROLES';
+      if (/suportes?.*tv/.test(tNorm)) return 'SUPORTE PARA SMART TV';
+      if (/(capas?|faceplates?|tampas?).*(ps5|playstation|xbox|switch)/.test(tNorm)) return 'ACESSÓRIO GAMER EM PROMOÇÃO';
     }
 
     // ─── Câmera de segurança e monitoramento ─────────────────────────────────
