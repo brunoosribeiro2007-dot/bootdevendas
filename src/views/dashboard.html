@@ -611,10 +611,32 @@
     .coupons-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      max-height: 310px;
+      gap: 6px;
+      max-height: 235px;
       overflow-y: auto;
       padding-right: 4px;
+    }
+
+    .card-wa.is-connected .card-header {
+      margin-bottom: 0;
+    }
+
+    .card-wa.is-connected .card-desc,
+    .card-wa.is-connected .connection-box,
+    .card-wa.is-connected .pairing-box {
+      display: none !important;
+    }
+
+    .logs-section {
+      margin-top: 16px;
+    }
+
+    .logs-section.is-collapsed .logs-box {
+      display: none;
+    }
+
+    .logs-section.is-collapsed .card-header {
+      margin-bottom: 0;
     }
 
     .coupon-item {
@@ -718,15 +740,15 @@
 
     /* ─── TERMINAL LOGS ──────────────────────────────────────── */
     .logs-box {
-      height: 300px;
+      height: 220px;
       overflow-y: auto;
-      padding: 14px;
+      padding: 12px 14px;
       border-radius: var(--radius-md);
       background: var(--bg-terminal);
       border: 1px solid var(--border-subtle);
       font-family: var(--font-mono);
-      font-size: 0.76rem;
-      line-height: 1.6;
+      font-size: 0.75rem;
+      line-height: 1.55;
       color: #c2ccd9;
     }
 
@@ -905,8 +927,8 @@
           </svg>
         </div>
         <div>
-          <h1 class="brand-title">Affiliate Engine · OfertaLar</h1>
-          <p class="brand-subtitle">Curadoria automática com comissão oficial meli.la &amp; shope.ee</p>
+          <h1 class="brand-title">OfertaLar</h1>
+          <p class="brand-subtitle">Automação de Afiliados</p>
         </div>
       </div>
 
@@ -992,7 +1014,7 @@
         <div class="metric-main">
           <span id="active-coupon-badge" class="badge badge-warn">Modo Automático</span>
         </div>
-        <div class="metric-sub" id="ml-cookie-health-sub">Links ML restritos a meli.la</div>
+        <div class="metric-sub" id="ml-cookie-health-sub">Comissão oficial meli.la</div>
       </article>
     </section>
 
@@ -1000,8 +1022,8 @@
     <main id="main-content" class="workspace-grid">
       <!-- LEFT COLUMN -->
       <div class="stack">
-        <!-- WHATSAPP CONNECTION CARD -->
-        <section class="card" aria-labelledby="title-wa">
+        <!-- WHATSAPP CONNECTION CARD (compacto quando conectado) -->
+        <section class="card card-wa" id="wa-connection-card" aria-labelledby="title-wa">
           <div class="card-header">
             <div class="card-title-wrap">
               <div class="card-icon" aria-hidden="true">
@@ -1013,8 +1035,8 @@
                 </svg>
               </div>
               <div>
-                <h2 class="card-title" id="title-wa">Conexão WhatsApp</h2>
-                <p class="card-desc">Escaneie o QR Code ou conecte por código numérico de pareamento</p>
+                <h2 class="card-title" id="title-wa">WhatsApp</h2>
+                <p class="card-desc">Escaneie o QR Code ou conecte por código</p>
               </div>
             </div>
             <button type="button" id="btn-reset-whatsapp" class="btn btn-sm btn-danger">
@@ -1102,10 +1124,10 @@
             </div>
             <div class="coupon-btns">
               <button type="button" id="btn-activate-coupon" class="btn btn-sm btn-primary">
-                Ativar nas Publicações
+                Ativar
               </button>
               <button type="button" id="btn-save-coupon" class="btn btn-sm btn-info">
-                Salvar no Banco
+                Salvar
               </button>
               <button type="button" id="btn-clear-coupon" class="btn btn-sm btn-ghost">
                 Modo Automático
@@ -1133,8 +1155,7 @@
                 </svg>
               </div>
               <div>
-                <h2 class="card-title" id="title-controls">Controles de Operação</h2>
-                <p class="card-desc">Disparos manuais da fila, convites e manutenção do banco</p>
+                <h2 class="card-title" id="title-controls">Ações Rápidas</h2>
               </div>
             </div>
           </div>
@@ -1163,29 +1184,14 @@
                 <line x1="20" y1="8" x2="20" y2="14" />
                 <line x1="23" y1="11" x2="17" y2="11" />
               </svg>
-              <span>Enviar Convite Agora</span>
+              <span>Enviar Convite</span>
             </button>
 
             <button type="button" id="btn-test-whatsapp" class="btn control-btn">
               <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               </svg>
-              <span>Testar Envio WhatsApp</span>
-            </button>
-
-            <a href="/api/cookies" class="btn control-btn btn-ghost">
-              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
-              </svg>
-              <span>Atualizar Cookies ML</span>
-            </a>
-
-            <button type="button" id="btn-clear-db" class="btn control-btn btn-danger">
-              <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
-              <span>Limpar Fila &amp; Banco</span>
+              <span>Testar WhatsApp</span>
             </button>
           </div>
         </section>
@@ -1205,11 +1211,13 @@
                 </svg>
               </div>
               <div>
-                <h2 class="card-title" id="title-queue">Próximos na Fila Aprovada</h2>
-                <p class="card-desc">Amostra em tempo real dos itens prontos para disparo</p>
+                <h2 class="card-title" id="title-queue">Fila Aprovada</h2>
               </div>
             </div>
-            <button type="button" id="btn-refresh-queue" class="btn btn-sm btn-ghost">Atualizar</button>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <button type="button" id="btn-refresh-queue" class="btn btn-sm btn-ghost">Atualizar</button>
+              <button type="button" id="btn-clear-db" class="btn btn-sm btn-danger" title="Limpar fila e histórico do banco">Limpar</button>
+            </div>
           </div>
 
           <div id="queue-preview-list" class="queue-list">
@@ -1217,30 +1225,30 @@
             <div class="skeleton" style="height: 44px;"></div>
           </div>
         </section>
-
-        <!-- TERMINAL LOGS CARD -->
-        <section class="card" aria-labelledby="title-logs">
-          <div class="card-header">
-            <div class="card-title-wrap">
-              <div class="card-icon" aria-hidden="true">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                  <polyline points="4 17 10 11 4 5" />
-                  <line x1="12" y1="19" x2="20" y2="19" />
-                </svg>
-              </div>
-              <div>
-                <h2 class="card-title" id="title-logs">Logs em Tempo Real</h2>
-                <p class="card-desc">Eventos recentes de captura, geração meli.la e entregas</p>
-              </div>
-            </div>
-          </div>
-
-          <div id="logs-container" class="logs-box" aria-live="polite">
-            <div class="log-line">Carregando stream de eventos...</div>
-          </div>
-        </section>
       </div>
     </main>
+
+    <!-- TERMINAL LOGS (compacto e recolhível) -->
+    <section class="card logs-section is-collapsed" id="logs-section" aria-labelledby="title-logs">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="card-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="card-title" id="title-logs">Logs em Tempo Real</h2>
+          </div>
+        </div>
+        <button type="button" id="btn-toggle-logs" class="btn btn-sm btn-ghost">Mostrar logs</button>
+      </div>
+
+      <div id="logs-container" class="logs-box" aria-live="polite">
+        <div class="log-line">Carregando stream de eventos...</div>
+      </div>
+    </section>
   </div>
 
   <!-- CONFIRM MODAL -->
@@ -1422,27 +1430,29 @@
           nameBox.innerHTML = `<span class="dest-pill"><span>${escapeHtml(destination.name || 'Não definido')}</span></span>`;
         }
 
-        idEl.textContent = destination.id ? destination.id : 'Aguardando resolução de JID';
+        const totalDest = items.length;
+        idEl.textContent = destination.id
+          ? (totalDest > 1 ? `${totalDest} destinos sincronizados` : 'Destino sincronizado')
+          : 'Aguardando sincronização';
+        idEl.title = destination.id || '';
       }
 
       function renderConnectionBody(data) {
+        const card = el('wa-connection-card');
         const box = el('connection-card-body');
         const pairingSection = el('pairing-input-section');
+        const titleEl = el('title-wa');
 
         if (data.isReady) {
+          if (card) card.classList.add('is-connected');
+          if (titleEl) titleEl.textContent = 'WhatsApp conectado';
           pairingSection.style.display = 'none';
-          box.innerHTML = `
-            <div class="connected-banner">
-              <div>
-                <h3>WhatsApp conectado e pronto</h3>
-                <p>Envios automáticos habilitados dentro da janela programada.</p>
-              </div>
-              <span class="badge badge-ok">ONLINE</span>
-            </div>
-          `;
+          box.innerHTML = '';
           return;
         }
 
+        if (card) card.classList.remove('is-connected');
+        if (titleEl) titleEl.textContent = 'Conectar WhatsApp';
         pairingSection.style.display = 'block';
 
         if (data.latestPairingCode) {
@@ -1543,7 +1553,7 @@
             statusText.textContent = 'Conectado';
             waBadge.textContent = 'ONLINE';
             waBadge.className = 'badge badge-ok';
-            waSub.textContent = 'Sessão Baileys ativa';
+            waSub.textContent = 'Pronto para envios';
           } else if (data.qrDataUrl || data.latestPairingCode) {
             dot.className = 'status-dot';
             statusText.textContent = 'Aguardando Pareamento';
@@ -1861,6 +1871,14 @@
       });
 
       el('btn-refresh-queue').addEventListener('click', loadQueueTelemetry);
+
+      el('btn-toggle-logs').addEventListener('click', () => {
+        const sec = el('logs-section');
+        const btn = el('btn-toggle-logs');
+        if (!sec || !btn) return;
+        const collapsed = sec.classList.toggle('is-collapsed');
+        btn.textContent = collapsed ? 'Mostrar logs' : 'Ocultar logs';
+      });
 
       el('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
       el('btn-confirm-ok').addEventListener('click', async () => {
