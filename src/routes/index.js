@@ -455,7 +455,7 @@ router.get('/cookies', async (req, res) => {
 router.get('/cookies/status', async (req, res) => {
   try {
     const status = getCookieStatus();
-    const jobStatus = cookieRefreshJob.getJobStatus();
+    const jobStatus = cookieRefreshJob.getJobStatus;
 
     return res.json({
       success: true,

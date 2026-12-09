@@ -19,7 +19,7 @@
 
 const cron = require('node-cron');
 const logger = require('../config/logger');
-const { CookieRefreshService } = require('../services/cookieRefresh.service');
+const cookieRefreshService = require('../services/cookieRefresh.service');
 const env = require('../config/env');
 
 // Estado do job
@@ -30,7 +30,7 @@ let nextScheduledRefresh = null;
  * Executa a verificação e renovação de cookies
  */
 async function runCookieRefresh() {
-  const status = CookieRefreshService.getCookieStatus();
+  const status = cookieRefreshService.getCookieStatus();
 
   logger.info(`🔍 Verificação de cookies - Válidos: ${status.valid}, Expira em: ${status.timeUntilExpiry ? Math.round(status.timeUntilExpiry / 3600) + 'h' : 'inválido'}`);
 
@@ -38,7 +38,7 @@ async function runCookieRefresh() {
     logger.info('🔄 Iniciando renovação automática de cookies ML...');
 
     try {
-      const result = await CookieRefreshService.refreshCookies({
+      const result = await cookieRefreshService.refreshCookies({
         timeoutMs: env.mlCookieRefreshTimeoutMs || 120000,
         headless: env.mlCookieRefreshHeadless !== false
       });
@@ -81,8 +81,9 @@ function startCookieRefreshJob(options = {}) {
 
   // Expressão cron padrão: executa a cada N horas
   // Default: a cada 6 horas, ou configurado via .env
+  // Formato: 5 partes (sem segundos) - compatível com node-cron
   const intervalHours = parseInt(env.mlCookieRefreshIntervalHours || '6', 10);
-  const cronExpr = options.cronExpression || `0 */${intervalHours} * * * *`; // a cada N horas
+  const cronExpr = options.cronExpression || `0 */${intervalHours} * * *`; // a cada N horas
 
   logger.info(`⚙️ Iniciando job de renovação automática de cookies (cron: ${cronExpr})`);
 
@@ -136,7 +137,7 @@ async function forceRefresh() {
  * @returns {Object}
  */
 function getJobStatus() {
-  const cookieStatus = CookieRefreshService.getCookieStatus();
+  const cookieStatus = cookieRefreshService.getCookieStatus();
 
   return {
     active: isJobActive(),
