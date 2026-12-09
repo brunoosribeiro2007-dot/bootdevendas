@@ -15,6 +15,7 @@ const env = require('./config/env');
 const logger = require('./config/logger');
 const dbInit = require('./database/init');
 const repository = require('./database/repository');
+const { startCookieRefreshJob } = require('./jobs/cookieRefresh.job');
 
 const ensureDbReady = async () => {
   if (typeof dbInit.waitUntilReady === 'function') {
@@ -568,5 +569,10 @@ const webhookRoutes = require('./webhook/webhookRoutes');
 app.use('/auth', authRoutes);
 app.use('/webhook', webhookRoutes);
 app.use('/api', routes);
+
+// Inicializa o job de renovação automática de cookies ML
+if (env.mlAutoCookieRefresh !== false) {
+  startCookieRefreshJob();
+}
 
 module.exports = app;

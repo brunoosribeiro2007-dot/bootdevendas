@@ -117,4 +117,11 @@ module.exports = {
   })(),
   mlRefreshToken: process.env.ML_REFRESH_TOKEN || null,
   webhookSecret: process.env.WEBHOOK_SECRET || null,
+
+  // Cookie Refresh Automation Settings
+  mlAutoCookieRefresh: parseBool(process.env.ML_AUTO_COOKIE_REFRESH, true),
+  mlCookieRefreshIntervalHours: parseIntSafe(process.env.ML_COOKIE_REFRESH_INTERVAL_HOURS, 6),
+  mlCookieRefreshTimeoutMs: parseIntSafe(process.env.ML_COOKIE_REFRESH_TIMEOUT_MS, 120000),
+  mlCookieRefreshHeadless: parseBool(process.env.ML_COOKIE_REFRESH_HEADLESS, true),
+  mlCookieRefreshAutomaticMode: parseBool(process.env.ML_COOKIE_REFRESH_AUTOMATIC_MODE, true),
 };

@@ -1,0 +1,24 @@
+{
+  "enabledPlugins": {
+    "document-skills@anthropic-agent-skills": true,
+    "academy-guide@anthropic-agent-skills": true,
+    "algorithmic-art@anthropic-agent-skills": true,
+    "brand-guidelines@anthropic-agent-skills": true,
+    "canvas-design@anthropic-agent-skills": true,
+    "claude-api@anthropic-agent-skills": true,
+    "discernment-nudge@anthropic-agent-skills": true,
+    "doc-coauthoring@anthropic-agent-skills": true,
+    "docx@anthropic-agent-skills": true,
+    "frontend-design@anthropic-agent-skills": true,
+    "internal-comms@anthropic-agent-skills": true,
+    "mcp-builder@anthropic-agent-skills": true,
+    "pdf@anthropic-agent-skills": true,
+    "pptx@anthropic-agent-skills": true,
+    "skill-creator@anthropic-agent-skills": true,
+    "slack-gif-creator@anthropic-agent-skills": true,
+    "theme-factory@anthropic-agent-skills": true,
+    "web-artifacts-builder@anthropic-agent-skills": true,
+    "webapp-testing@anthropic-agent-skills": true,
+    "xlsx@anthropic-agent-skills": true
+  }
+}

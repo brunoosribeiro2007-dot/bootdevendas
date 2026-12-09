@@ -6,10 +6,10 @@ const fs = require('fs');
 const os = require('os');
 
 const promiseTimeout = (promise, ms, errorMsg) => {
-    return Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error(errorMsg)), ms))
-    ]);
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(errorMsg)), ms))
+  ]);
 };
 
 /**
@@ -18,11 +18,11 @@ const promiseTimeout = (promise, ms, errorMsg) => {
  * pela versão em alta definição (-F.webp).
  */
 const upgradeToHdImageUrl = (url) => {
-    if (!url || typeof url !== 'string') return url;
-    if (url.includes('mlstatic.com') || url.includes('mercadolibre.com')) {
-        return url.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-F.webp$2');
-    }
-    return url;
+  if (!url || typeof url !== 'string') return url;
+  if (url.includes('mlstatic.com') || url.includes('mercadolibre.com')) {
+    return url.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-F.webp$2');
+  }
+  return url;
 };
 
 /**
@@ -89,7 +89,7 @@ class WhatsappPublisher {
       for (const entry of fs.readdirSync(this.authPath)) {
         try {
           fs.rmSync(path.join(this.authPath, entry), { recursive: true, force: true });
-        } catch (e) {}
+        } catch (e) { }
       }
     } catch (e) {
       logger.warn('Erro ao limpar arquivos de sessão local:', e.message);
@@ -98,98 +98,98 @@ class WhatsappPublisher {
 
   // 🔄 CARREGAR SESSÃO DO BANCO DE DADOS (Bundle atômico com fallback legado)
   async restoreSessionFromPostgres() {
-      const { db } = require('../database/init');
-      this.addLog('📥 Recuperando login salvo no banco...');
-      try {
-          const row = await db.get('SELECT data FROM sessions WHERE id = ?', ['session_bundle']);
-          if (!row || !row.data) {
-              this.addLog('ℹ️ Bundle de sessão não encontrado no banco. Tentando carregamento legado...');
-              return await this.restoreSessionLegacy();
-          }
-
-          let buffer = row.data;
-          if (!Buffer.isBuffer(buffer)) {
-              buffer = Buffer.from(buffer);
-          }
-
-          const bundle = JSON.parse(buffer.toString('utf-8'));
-
-          // Limpa a pasta local para evitar arquivos órfãos antigos
-          if (fs.existsSync(this.authPath)) {
-              const localFiles = fs.readdirSync(this.authPath);
-              for (const localFile of localFiles) {
-                  try { fs.unlinkSync(path.join(this.authPath, localFile)); } catch (e) {}
-              }
-          } else {
-              fs.mkdirSync(this.authPath, { recursive: true });
-          }
-
-          // Escreve os arquivos do bundle
-          for (const [file, base64Data] of Object.entries(bundle)) {
-              const filePath = path.join(this.authPath, file);
-              fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
-          }
-
-          this.addLog('✅ Login (Bundle) recuperado com sucesso do banco externo!');
-          return true;
-      } catch (e) {
-          this.addLog(`⚠️ Falha ao carregar bundle de sessão: ${e.message}. Tentando carregamento legado...`);
-          return await this.restoreSessionLegacy();
+    const { db } = require('../database/init');
+    this.addLog('📥 Recuperando login salvo no banco...');
+    try {
+      const row = await db.get('SELECT data FROM sessions WHERE id = ?', ['session_bundle']);
+      if (!row || !row.data) {
+        this.addLog('ℹ️ Bundle de sessão não encontrado no banco. Tentando carregamento legado...');
+        return await this.restoreSessionLegacy();
       }
+
+      let buffer = row.data;
+      if (!Buffer.isBuffer(buffer)) {
+        buffer = Buffer.from(buffer);
+      }
+
+      const bundle = JSON.parse(buffer.toString('utf-8'));
+
+      // Limpa a pasta local para evitar arquivos órfãos antigos
+      if (fs.existsSync(this.authPath)) {
+        const localFiles = fs.readdirSync(this.authPath);
+        for (const localFile of localFiles) {
+          try { fs.unlinkSync(path.join(this.authPath, localFile)); } catch (e) { }
+        }
+      } else {
+        fs.mkdirSync(this.authPath, { recursive: true });
+      }
+
+      // Escreve os arquivos do bundle
+      for (const [file, base64Data] of Object.entries(bundle)) {
+        const filePath = path.join(this.authPath, file);
+        fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+      }
+
+      this.addLog('✅ Login (Bundle) recuperado com sucesso do banco externo!');
+      return true;
+    } catch (e) {
+      this.addLog(`⚠️ Falha ao carregar bundle de sessão: ${e.message}. Tentando carregamento legado...`);
+      return await this.restoreSessionLegacy();
+    }
   }
 
   // Fallback para ler sessões armazenadas no formato antigo
   async restoreSessionLegacy() {
-      const { getAllSessionFiles } = require('../database/init');
-      try {
-          const files = await getAllSessionFiles();
-          if (files.length === 0) {
-              this.addLog('⚠️ Nenhuma sessão anterior encontrada no banco.');
-              return false;
-          }
-
-          const individualFiles = files.filter(f => f.id !== 'session_bundle');
-          if (individualFiles.length === 0) return false;
-
-          for (const file of individualFiles) {
-              const filePath = path.join(this.authPath, file.id);
-              fs.writeFileSync(filePath, file.data);
-          }
-          this.addLog('✅ Login legado (arquivos individuais) recuperado com sucesso!');
-          return true;
-      } catch (e) {
-          this.addLog(`❌ Falha na restauração da sessão legada: ${e.message}`);
-          return false;
+    const { getAllSessionFiles } = require('../database/init');
+    try {
+      const files = await getAllSessionFiles();
+      if (files.length === 0) {
+        this.addLog('⚠️ Nenhuma sessão anterior encontrada no banco.');
+        return false;
       }
+
+      const individualFiles = files.filter(f => f.id !== 'session_bundle');
+      if (individualFiles.length === 0) return false;
+
+      for (const file of individualFiles) {
+        const filePath = path.join(this.authPath, file.id);
+        fs.writeFileSync(filePath, file.data);
+      }
+      this.addLog('✅ Login legado (arquivos individuais) recuperado com sucesso!');
+      return true;
+    } catch (e) {
+      this.addLog(`❌ Falha na restauração da sessão legada: ${e.message}`);
+      return false;
+    }
   }
 
   // 📤 SALVAR SESSÃO DO DISCO PARA O BANCO DE DADOS
   async syncSessionToPostgres() {
-      const { saveSessionFile, db } = require('../database/init');
-      try {
-          if (!fs.existsSync(this.authPath)) return;
-          const files = fs.readdirSync(this.authPath);
-          if (files.length === 0) return;
+    const { saveSessionFile, db } = require('../database/init');
+    try {
+      if (!fs.existsSync(this.authPath)) return;
+      const files = fs.readdirSync(this.authPath);
+      if (files.length === 0) return;
 
-          const bundle = {};
-          for (const file of files) {
-              const filePath = path.join(this.authPath, file);
-              if (fs.lstatSync(filePath).isFile()) {
-                  const data = fs.readFileSync(filePath);
-                  bundle[file] = data.toString('base64');
-              }
-          }
-
-          const serialized = JSON.stringify(bundle);
-          const compressed = Buffer.from(serialized, 'utf-8');
-
-          await saveSessionFile('session_bundle', compressed);
-          logger.info('📤 Sincronizado bundle de sessão completo e atômico para o banco.');
-
-          await db.run("DELETE FROM sessions WHERE id != 'session_bundle'", []);
-      } catch (e) {
-          logger.warn(`Erro na sincronização do bundle de sessão: ${e.message}`);
+      const bundle = {};
+      for (const file of files) {
+        const filePath = path.join(this.authPath, file);
+        if (fs.lstatSync(filePath).isFile()) {
+          const data = fs.readFileSync(filePath);
+          bundle[file] = data.toString('base64');
+        }
       }
+
+      const serialized = JSON.stringify(bundle);
+      const compressed = Buffer.from(serialized, 'utf-8');
+
+      await saveSessionFile('session_bundle', compressed);
+      logger.info('📤 Sincronizado bundle de sessão completo e atômico para o banco.');
+
+      await db.run("DELETE FROM sessions WHERE id != 'session_bundle'", []);
+    } catch (e) {
+      logger.warn(`Erro na sincronização do bundle de sessão: ${e.message}`);
+    }
   }
 
   addLog(msg) {
@@ -201,260 +201,260 @@ class WhatsappPublisher {
 
   async initialize() {
     if (this.isInitializing) {
-        logger.warn('⚠️ [Initialize] Inicialização do WhatsApp já em andamento. Ignorando chamada duplicada.');
-        return;
+      logger.warn('⚠️ [Initialize] Inicialização do WhatsApp já em andamento. Ignorando chamada duplicada.');
+      return;
     }
     this.isInitializing = true;
 
     try {
-        this.latestQr = null;
-        this.latestPairingCode = null;
-        this._cachedGroupId = null;
-        this._cachedDestination = null;
-        this._cachedDestinations = null;
-      this._destCache = null;
-        this._destCache = null;
-        this._cachedChannels = null;
-
-        if (this.reconnectTimeout) {
-            clearTimeout(this.reconnectTimeout);
-            this.reconnectTimeout = null;
-        }
-
-        if (this.sock) {
-            try { 
-                this.sock.ev.removeAllListeners(); 
-                this.sock.end();
-            } catch(e) {}
-            this.sock = null;
-        }
-
-        await this.restoreSessionFromPostgres();
-
-        this.addLog('⚙️ Iniciando motor WhatsApp (Conexão Persistente)...');
-        const baileys = await import('@whiskeysockets/baileys');
-        const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason } = baileys;
-        const { Boom } = await import('@hapi/boom');
-
-        const { state, saveCreds } = await useMultiFileAuthState(this.authPath);
-        let version;
-        try {
-          const versionInfo = await promiseTimeout(
-            fetchLatestBaileysVersion(),
-            8000,
-            'Timeout ao consultar versão do WhatsApp Web'
-          );
-          version = versionInfo?.version;
-        } catch (vErr) {
-          logger.warn(`⚠️ Não foi possível obter última versão do Baileys (${vErr.message}); usando fallback padrão.`);
-        }
-
-        const socketConfig = {
-          auth: state,
-          logger: pino({ level: 'silent' }),
-          connectTimeoutMs: 60000,
-          syncFullHistory: false,
-          shouldSyncHistoryMessage: () => false,
-          getMessage: async (key) => {
-            return undefined;
-          }
-        };
-        if (version) {
-          socketConfig.version = version;
-        }
-
-        this.sock = makeWASocket(socketConfig);
-
-        this.sock.ev.on('creds.update', async () => {
-            try {
-                await saveCreds();
-                await this.syncSessionToPostgres();
-            } catch (err) {
-                logger.error('Erro ao sincronizar credenciais:', err);
-            }
-        });
-
-        // 🛡️ TRATAMENTO RESILIENTE DE ERROS NO WEBSOCKET
-        this.sock.ev.on('messages.upsert', () => {}); // keep listener alive
-        this.sock.ws.on('error', (err) => {
-            const msg = (err && err.message) ? err.message : String(err);
-            if (msg.includes('Bad MAC') || msg.includes('bad mac') || msg.includes('decrypt')) {
-                logger.debug(`[WhatsApp WS] Erro de descriptografia libsignal suprimido: ${msg}`);
-                return;
-            }
-            logger.warn(`[WhatsApp WS] Erro no socket: ${msg}`);
-        });
-
-        this.sock.ev.on('connection.update', (update) => {
-          const { connection, lastDisconnect, qr } = update;
-          
-          if (qr) {
-            this.latestQr = qr;
-            this.initStatus = 'QR Code Pronto!';
-            this.addLog('📱 QR Code gerado.');
-          }
-
-          if (connection === 'close') {
-            let statusCode = 0;
-            try {
-                if (lastDisconnect && lastDisconnect.error) {
-                    statusCode = (lastDisconnect.error instanceof Boom) 
-                        ? lastDisconnect.error.output?.statusCode 
-                        : (lastDisconnect.error.output?.statusCode || 0);
-                }
-            } catch (e) {
-                logger.warn('Erro ao extrair statusCode:', e.message);
-            }
-            
-            const isLoggedOut = statusCode === DisconnectReason.loggedOut;
-            const shouldReconnect = !isLoggedOut;
-            
-            this.isReady = false;
-            this._cachedDestinations = null;
-      this._destCache = null;
-        this._destCache = null;
-            this._cachedDestination = null;
-            this._cachedChannels = null;
-
-            if (this.reconnectTimeout) {
-                clearTimeout(this.reconnectTimeout);
-            }
-            
-            if (statusCode === 408) {
-                this.addLog(`⏳ Timeout de conexão (408). Reconectando em 15s...`);
-                this.initStatus = 'Reconectando (timeout)...';
-                this.reconnectTimeout = setTimeout(() => this.initialize(), 15000);
-            } else if (statusCode === 515 || statusCode === 503) {
-                this.addLog(`⏳ Servidor WhatsApp reiniciando (${statusCode}). Reconectando em 5s...`);
-                this.initStatus = 'Reconectando (515)...';
-                this.reconnectTimeout = setTimeout(() => this.initialize(), 5000);
-            } else if (shouldReconnect) {
-                this.addLog(`❌ Conexão fechada (${statusCode}). Reconectando em 15s...`);
-                this.initStatus = 'Reconectando...';
-                this.reconnectTimeout = setTimeout(() => this.initialize(), 15000);
-            } else {
-                this.initStatus = 'Sessão Inválida (Limpando...)';
-                const { db } = require('../database/init');
-                db.run('DELETE FROM sessions', []).catch(() => {});
-                this.clearLocalAuthFiles();
-                this.addLog('⚠️ Sessão limpa devido a logout. Reiniciando para novo pareamento...');
-                this.reconnectTimeout = setTimeout(() => this.initialize(), 5000);
-            }
-          } else if (connection === 'open') {
-            this.initStatus = '✅ Conectado!';
-            this.isReady = true;
-            this.latestQr = null;
-            this.latestPairingCode = null;
-            this._cachedDestinations = null;
-            this._destCache = null;
-            this._nicheDestCache = null;
-            this._cachedGroupList = null;
-            this._cachedGroupListTime = 0;
-            this.addLog('✅ Conexão realizada com sucesso! Bot pronto para publicações.');
-            
-            this.syncSessionToPostgres().catch(err => logger.warn('Erro ao sincronizar sessão após conexão:', err.message));
-
-            // Pré-resolve destinos em background assim que os chats sincronizam
-            setTimeout(async () => {
-              try {
-                this._cachedDestinations = null;
-                this._destCache = null;
-                this._nicheDestCache = null;
-                this._cachedGroupList = null;
-                this._cachedGroupListTime = 0;
-                await this.getParticipatingGroups(true);
-                await this.getDestinations();
-              } catch (e) {
-                logger.debug('Pré-resolução de destinos:', e.message);
-              }
-            }, 3000);
-          }
-        });
-    } catch (err) {
-        this.addLog(`❌ Erro no boot: ${err.message}`);
-    } finally {
-        this.isInitializing = false;
-    }
-  }
-
-  async disconnectAndResetSession() {
-      this.isReady = false;
-      this.isInitializing = false;
       this.latestQr = null;
       this.latestPairingCode = null;
       this._cachedGroupId = null;
       this._cachedDestination = null;
       this._cachedDestinations = null;
       this._destCache = null;
+      this._destCache = null;
       this._cachedChannels = null;
-      this.initStatus = 'Sessão resetada. Gerando novo QR Code...';
-      this.addLog('🔄 Desconectando e limpando sessão corrompida do WhatsApp...');
 
       if (this.reconnectTimeout) {
-          clearTimeout(this.reconnectTimeout);
-          this.reconnectTimeout = null;
+        clearTimeout(this.reconnectTimeout);
+        this.reconnectTimeout = null;
       }
 
       if (this.sock) {
-          try {
-              this.sock.ev.removeAllListeners();
-              this.sock.end(undefined);
-          } catch (e) {}
-          this.sock = null;
+        try {
+          this.sock.ev.removeAllListeners();
+          this.sock.end();
+        } catch (e) { }
+        this.sock = null;
       }
 
-      // Limpa conteúdo interno da pasta auth sem apagar o diretório raiz (compatível com container nonroot)
-      this.clearLocalAuthFiles();
+      await this.restoreSessionFromPostgres();
 
-      // Limpa sessão no banco
+      this.addLog('⚙️ Iniciando motor WhatsApp (Conexão Persistente)...');
+      const baileys = await import('@whiskeysockets/baileys');
+      const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason } = baileys;
+      const { Boom } = await import('@hapi/boom');
+
+      const { state, saveCreds } = await useMultiFileAuthState(this.authPath);
+      let version;
       try {
-          const { db } = require('../database/init');
-          await db.run('DELETE FROM sessions WHERE id = ?', ['session_bundle']);
-          await db.run('DELETE FROM sessions WHERE id LIKE ?', ['session_%']);
-      } catch (e) {
-          logger.warn('Erro ao limpar sessão no banco:', e.message);
+        const versionInfo = await promiseTimeout(
+          fetchLatestBaileysVersion(),
+          8000,
+          'Timeout ao consultar versão do WhatsApp Web'
+        );
+        version = versionInfo?.version;
+      } catch (vErr) {
+        logger.warn(`⚠️ Não foi possível obter última versão do Baileys (${vErr.message}); usando fallback padrão.`);
       }
 
-      // Reinicia após 1.5s para gerar QR code limpo
-      setTimeout(() => {
-          this.initialize().catch(err => logger.error('Erro ao reiniciar WhatsApp pós-reset:', err));
-      }, 1500);
+      const socketConfig = {
+        auth: state,
+        logger: pino({ level: 'silent' }),
+        connectTimeoutMs: 60000,
+        syncFullHistory: false,
+        shouldSyncHistoryMessage: () => false,
+        getMessage: async (key) => {
+          return undefined;
+        }
+      };
+      if (version) {
+        socketConfig.version = version;
+      }
 
-      return true;
+      this.sock = makeWASocket(socketConfig);
+
+      this.sock.ev.on('creds.update', async () => {
+        try {
+          await saveCreds();
+          await this.syncSessionToPostgres();
+        } catch (err) {
+          logger.error('Erro ao sincronizar credenciais:', err);
+        }
+      });
+
+      // 🛡️ TRATAMENTO RESILIENTE DE ERROS NO WEBSOCKET
+      this.sock.ev.on('messages.upsert', () => { }); // keep listener alive
+      this.sock.ws.on('error', (err) => {
+        const msg = (err && err.message) ? err.message : String(err);
+        if (msg.includes('Bad MAC') || msg.includes('bad mac') || msg.includes('decrypt')) {
+          logger.debug(`[WhatsApp WS] Erro de descriptografia libsignal suprimido: ${msg}`);
+          return;
+        }
+        logger.warn(`[WhatsApp WS] Erro no socket: ${msg}`);
+      });
+
+      this.sock.ev.on('connection.update', (update) => {
+        const { connection, lastDisconnect, qr } = update;
+
+        if (qr) {
+          this.latestQr = qr;
+          this.initStatus = 'QR Code Pronto!';
+          this.addLog('📱 QR Code gerado.');
+        }
+
+        if (connection === 'close') {
+          let statusCode = 0;
+          try {
+            if (lastDisconnect && lastDisconnect.error) {
+              statusCode = (lastDisconnect.error instanceof Boom)
+                ? lastDisconnect.error.output?.statusCode
+                : (lastDisconnect.error.output?.statusCode || 0);
+            }
+          } catch (e) {
+            logger.warn('Erro ao extrair statusCode:', e.message);
+          }
+
+          const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+          const shouldReconnect = !isLoggedOut;
+
+          this.isReady = false;
+          this._cachedDestinations = null;
+          this._destCache = null;
+          this._destCache = null;
+          this._cachedDestination = null;
+          this._cachedChannels = null;
+
+          if (this.reconnectTimeout) {
+            clearTimeout(this.reconnectTimeout);
+          }
+
+          if (statusCode === 408) {
+            this.addLog(`⏳ Timeout de conexão (408). Reconectando em 15s...`);
+            this.initStatus = 'Reconectando (timeout)...';
+            this.reconnectTimeout = setTimeout(() => this.initialize(), 15000);
+          } else if (statusCode === 515 || statusCode === 503) {
+            this.addLog(`⏳ Servidor WhatsApp reiniciando (${statusCode}). Reconectando em 5s...`);
+            this.initStatus = 'Reconectando (515)...';
+            this.reconnectTimeout = setTimeout(() => this.initialize(), 5000);
+          } else if (shouldReconnect) {
+            this.addLog(`❌ Conexão fechada (${statusCode}). Reconectando em 15s...`);
+            this.initStatus = 'Reconectando...';
+            this.reconnectTimeout = setTimeout(() => this.initialize(), 15000);
+          } else {
+            this.initStatus = 'Sessão Inválida (Limpando...)';
+            const { db } = require('../database/init');
+            db.run('DELETE FROM sessions', []).catch(() => { });
+            this.clearLocalAuthFiles();
+            this.addLog('⚠️ Sessão limpa devido a logout. Reiniciando para novo pareamento...');
+            this.reconnectTimeout = setTimeout(() => this.initialize(), 5000);
+          }
+        } else if (connection === 'open') {
+          this.initStatus = '✅ Conectado!';
+          this.isReady = true;
+          this.latestQr = null;
+          this.latestPairingCode = null;
+          this._cachedDestinations = null;
+          this._destCache = null;
+          this._nicheDestCache = null;
+          this._cachedGroupList = null;
+          this._cachedGroupListTime = 0;
+          this.addLog('✅ Conexão realizada com sucesso! Bot pronto para publicações.');
+
+          this.syncSessionToPostgres().catch(err => logger.warn('Erro ao sincronizar sessão após conexão:', err.message));
+
+          // Pré-resolve destinos em background assim que os chats sincronizam
+          setTimeout(async () => {
+            try {
+              this._cachedDestinations = null;
+              this._destCache = null;
+              this._nicheDestCache = null;
+              this._cachedGroupList = null;
+              this._cachedGroupListTime = 0;
+              await this.getParticipatingGroups(true);
+              await this.getDestinations();
+            } catch (e) {
+              logger.debug('Pré-resolução de destinos:', e.message);
+            }
+          }, 3000);
+        }
+      });
+    } catch (err) {
+      this.addLog(`❌ Erro no boot: ${err.message}`);
+    } finally {
+      this.isInitializing = false;
+    }
+  }
+
+  async disconnectAndResetSession() {
+    this.isReady = false;
+    this.isInitializing = false;
+    this.latestQr = null;
+    this.latestPairingCode = null;
+    this._cachedGroupId = null;
+    this._cachedDestination = null;
+    this._cachedDestinations = null;
+    this._destCache = null;
+    this._cachedChannels = null;
+    this.initStatus = 'Sessão resetada. Gerando novo QR Code...';
+    this.addLog('🔄 Desconectando e limpando sessão corrompida do WhatsApp...');
+
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+
+    if (this.sock) {
+      try {
+        this.sock.ev.removeAllListeners();
+        this.sock.end(undefined);
+      } catch (e) { }
+      this.sock = null;
+    }
+
+    // Limpa conteúdo interno da pasta auth sem apagar o diretório raiz (compatível com container nonroot)
+    this.clearLocalAuthFiles();
+
+    // Limpa sessão no banco
+    try {
+      const { db } = require('../database/init');
+      await db.run('DELETE FROM sessions WHERE id = ?', ['session_bundle']);
+      await db.run('DELETE FROM sessions WHERE id LIKE ?', ['session_%']);
+    } catch (e) {
+      logger.warn('Erro ao limpar sessão no banco:', e.message);
+    }
+
+    // Reinicia após 1.5s para gerar QR code limpo
+    setTimeout(() => {
+      this.initialize().catch(err => logger.error('Erro ao reiniciar WhatsApp pós-reset:', err));
+    }, 1500);
+
+    return true;
   }
 
   handleTimeoutOrConnectionIssue() {
-      this.isReady = false;
-      this._cachedGroupId = null;
-      this._cachedDestination = null;
-      this._cachedDestinations = null;
-      this._destCache = null;
-      this._cachedChannels = null;
-      this.addLog('⚠️ Instabilidade ou timeout detectado. Agendando reinicialização da conexão...');
-      if (this.sock) {
-          try {
-              this.sock.ev.removeAllListeners();
-              this.sock.end();
-          } catch (e) {}
-          this.sock = null;
-      }
-      if (this.reconnectTimeout) {
-          clearTimeout(this.reconnectTimeout);
-      }
-      this.reconnectTimeout = setTimeout(() => this.initialize(), 10000);
+    this.isReady = false;
+    this._cachedGroupId = null;
+    this._cachedDestination = null;
+    this._cachedDestinations = null;
+    this._destCache = null;
+    this._cachedChannels = null;
+    this.addLog('⚠️ Instabilidade ou timeout detectado. Agendando reinicialização da conexão...');
+    if (this.sock) {
+      try {
+        this.sock.ev.removeAllListeners();
+        this.sock.end();
+      } catch (e) { }
+      this.sock = null;
+    }
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+    }
+    this.reconnectTimeout = setTimeout(() => this.initialize(), 10000);
   }
 
   async triggerPairing(phoneNumber) {
     if (!this.sock) return null;
     try {
-        const num = phoneNumber.replace(/\D/g, '');
-        const code = await this.sock.requestPairingCode(num);
-        this.latestPairingCode = code;
-        this.addLog(`🔑 Código gerado para ${num}: ${code}`);
-        return code;
+      const num = phoneNumber.replace(/\D/g, '');
+      const code = await this.sock.requestPairingCode(num);
+      this.latestPairingCode = code;
+      this.addLog(`🔑 Código gerado para ${num}: ${code}`);
+      return code;
     } catch (e) {
-        this.addLog(`❌ Falha no código: ${e.message}`);
-        return null;
+      this.addLog(`❌ Falha no código: ${e.message}`);
+      return null;
     }
   }
 
@@ -713,7 +713,7 @@ class WhatsappPublisher {
   /**
    * Resolve TODOS os destinos ativos configurados:
    * 1. Suporta múltiplos grupos ou canais separados por vírgula.
-   * 2. Suporta roteamento por nicho (WHATSAPP_GROUP_CASA / WHATSAPP_GROUP_PC_GAMER).
+   * 2. Suporta roteamento por nicho (OfertaLar / Infomarket #15).
    * @param {string|null} [niche] - 'casa' | 'pc_gamer'
    * @returns {Promise<Array<{ id: string, name: string, type: 'channel'|'group'|'number' }>>}
    */
@@ -865,8 +865,8 @@ class WhatsappPublisher {
    */
   async sendTextMessage(text, customChatId = null) {
     if (!this.isReady || !this.sock) {
-        logger.warn('⚠️ Envio de mensagem abortado: WhatsApp não está pronto');
-        return false;
+      logger.warn('⚠️ Envio de mensagem abortado: WhatsApp não está pronto');
+      return false;
     }
     try {
       let targets = [];
@@ -984,120 +984,120 @@ class WhatsappPublisher {
    */
   async publish(item) {
     if (!this.isReady || !this.sock) {
-        logger.warn(`⚠️ Publicação abortada: WhatsApp não está pronto (Ready: ${this.isReady})`);
-        return false;
+      logger.warn(`⚠️ Publicação abortada: WhatsApp não está pronto (Ready: ${this.isReady})`);
+      return false;
     }
-    
+
     try {
       const itemNiche = item.niche || item.description || item.category || env.niche;
       const destinations = await this.getDestinations(itemNiche);
       if (!destinations || destinations.length === 0) {
-          logger.error('❌ Não foi possível determinar nenhum destino ativo (Canal, Grupo ou Número).');
-          return false;
+        logger.error('❌ Não foi possível determinar nenhum destino ativo (Canal, Grupo ou Número).');
+        return false;
       }
 
       const displayTitle = item.title || 'Sem título';
       const destSummary = destinations.map(d => `[${d.type.toUpperCase()}] "${d.name}"`).join(' e ');
       this.addLog(`📤 Publicando produto: "${displayTitle.substring(0, 35)}..." para ${destSummary}`);
-      
+
       // 1. Tenta recuperar image_url via OpenGraph se estiver ausente
       if (!item.image_url && (item.original_link || item.link)) {
-          try {
-              const targetLink = item.original_link || item.link;
-              const axios = require('axios');
-              const cheerio = require('cheerio');
-              const pageRes = await axios.get(targetLink, {
-                  headers: {
-                      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
-                  },
-                  timeout: 8000,
-                  maxRedirects: 5
-              });
-              const html = typeof pageRes.data === 'string' ? pageRes.data : JSON.stringify(pageRes.data);
-              const $ = cheerio.load(html);
-              let resolvedImg = $('meta[property="og:image"]').attr('content') || 
-                                $('meta[name="image"]').attr('content') ||
-                                $('meta[name="twitter:image"]').attr('content');
-              if (!resolvedImg) {
-                  const m = html.match(/"(?:og:image|image)"\s*:\s*"([^"]+)"/i);
-                  if (m) resolvedImg = m[1].replace(/\\u002F/g, '/');
-              }
-              // Ignora logos genéricos do Mercado Livre retornados por páginas de erro/social
-              if (resolvedImg && (resolvedImg.includes('logo') || resolvedImg.includes('ui-navigation') || resolvedImg.includes('pixel'))) {
-                  resolvedImg = null;
-              }
-              if (resolvedImg) {
-                  resolvedImg = upgradeToHdImageUrl(resolvedImg);
-                  item.image_url = resolvedImg;
-                  logger.info(`📸 [Publisher] Imagem Ultra HD recuperada via OpenGraph para "${displayTitle.substring(0, 30)}": ${resolvedImg.substring(0, 60)}...`);
-                  try {
-                      const { db } = require('../database/init');
-                      db.run('UPDATE products SET image_url = ? WHERE id = ?', [resolvedImg, item.product_id]).catch(() => {});
-                  } catch (e) {}
-              }
-          } catch (resErr) {
-              logger.debug(`[Publisher] Não foi possível resolver imagem para ${item.product_id}: ${resErr.message}`);
+        try {
+          const targetLink = item.original_link || item.link;
+          const axios = require('axios');
+          const cheerio = require('cheerio');
+          const pageRes = await axios.get(targetLink, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+            },
+            timeout: 8000,
+            maxRedirects: 5
+          });
+          const html = typeof pageRes.data === 'string' ? pageRes.data : JSON.stringify(pageRes.data);
+          const $ = cheerio.load(html);
+          let resolvedImg = $('meta[property="og:image"]').attr('content') ||
+            $('meta[name="image"]').attr('content') ||
+            $('meta[name="twitter:image"]').attr('content');
+          if (!resolvedImg) {
+            const m = html.match(/"(?:og:image|image)"\s*:\s*"([^"]+)"/i);
+            if (m) resolvedImg = m[1].replace(/\\u002F/g, '/');
           }
+          // Ignora logos genéricos do Mercado Livre retornados por páginas de erro/social
+          if (resolvedImg && (resolvedImg.includes('logo') || resolvedImg.includes('ui-navigation') || resolvedImg.includes('pixel'))) {
+            resolvedImg = null;
+          }
+          if (resolvedImg) {
+            resolvedImg = upgradeToHdImageUrl(resolvedImg);
+            item.image_url = resolvedImg;
+            logger.info(`📸 [Publisher] Imagem Ultra HD recuperada via OpenGraph para "${displayTitle.substring(0, 30)}": ${resolvedImg.substring(0, 60)}...`);
+            try {
+              const { db } = require('../database/init');
+              db.run('UPDATE products SET image_url = ? WHERE id = ?', [resolvedImg, item.product_id]).catch(() => { });
+            } catch (e) { }
+          }
+        } catch (resErr) {
+          logger.debug(`[Publisher] Não foi possível resolver imagem para ${item.product_id}: ${resErr.message}`);
+        }
       }
 
       // 2. Baixa e processa a imagem em Ultra HD (1200px) e converte para JPEG de alta fidelidade
       let imageBuffer = null;
       if (item.image_url && item.image_url.startsWith('http')) {
-          try {
-              const axios = require('axios');
-              const sharp = require('sharp');
+        try {
+          const axios = require('axios');
+          const sharp = require('sharp');
 
-              // Monta cadeia de candidatos em ordem decrescente de resolução
-              const candidateUrls = [];
-              const hdUrl = upgradeToHdImageUrl(item.image_url);
-              if (hdUrl && hdUrl !== item.image_url) {
-                  candidateUrls.push(hdUrl);
-              }
-              const originalWebp = item.image_url.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-O.webp$2');
-              if (originalWebp !== hdUrl && originalWebp !== item.image_url) {
-                  candidateUrls.push(originalWebp);
-              }
-              const originalJpg = item.image_url.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-O.jpg$2');
-              if (originalJpg !== hdUrl && originalJpg !== item.image_url) {
-                  candidateUrls.push(originalJpg);
-              }
-              candidateUrls.push(item.image_url);
-
-              let rawBuffer = null;
-              for (const candUrl of candidateUrls) {
-                  try {
-                      const imgRes = await axios.get(candUrl, { 
-                          responseType: 'arraybuffer', 
-                          timeout: 10000,
-                          headers: {
-                              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-                          }
-                      });
-                      if (imgRes.data && imgRes.data.length > 500) {
-                          rawBuffer = Buffer.from(imgRes.data);
-                          break;
-                      }
-                  } catch (candErr) {
-                      // Se o CDN retornar 404 para o sufixo -F, tenta o próximo candidato
-                  }
-              }
-
-              if (rawBuffer) {
-                  // Converte para JPEG com altíssima qualidade (92%) e sem compressão destrutiva de croma (4:4:4)
-                  imageBuffer = await sharp(rawBuffer)
-                      .jpeg({ quality: 92, chromaSubsampling: '4:4:4', force: true })
-                      .toBuffer();
-              }
-          } catch (imgDownloadErr) {
-              logger.warn(`⚠️ Falha ao baixar/converter imagem do produto (${imgDownloadErr.message}). Prosseguindo com fallback de texto.`);
+          // Monta cadeia de candidatos em ordem decrescente de resolução
+          const candidateUrls = [];
+          const hdUrl = upgradeToHdImageUrl(item.image_url);
+          if (hdUrl && hdUrl !== item.image_url) {
+            candidateUrls.push(hdUrl);
           }
+          const originalWebp = item.image_url.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-O.webp$2');
+          if (originalWebp !== hdUrl && originalWebp !== item.image_url) {
+            candidateUrls.push(originalWebp);
+          }
+          const originalJpg = item.image_url.replace(/-[A-Z]\.(webp|jpg|jpeg|png)(\?.*)?$/i, '-O.jpg$2');
+          if (originalJpg !== hdUrl && originalJpg !== item.image_url) {
+            candidateUrls.push(originalJpg);
+          }
+          candidateUrls.push(item.image_url);
+
+          let rawBuffer = null;
+          for (const candUrl of candidateUrls) {
+            try {
+              const imgRes = await axios.get(candUrl, {
+                responseType: 'arraybuffer',
+                timeout: 10000,
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+                }
+              });
+              if (imgRes.data && imgRes.data.length > 500) {
+                rawBuffer = Buffer.from(imgRes.data);
+                break;
+              }
+            } catch (candErr) {
+              // Se o CDN retornar 404 para o sufixo -F, tenta o próximo candidato
+            }
+          }
+
+          if (rawBuffer) {
+            // Converte para JPEG com altíssima qualidade (92%) e sem compressão destrutiva de croma (4:4:4)
+            imageBuffer = await sharp(rawBuffer)
+              .jpeg({ quality: 92, chromaSubsampling: '4:4:4', force: true })
+              .toBuffer();
+          }
+        } catch (imgDownloadErr) {
+          logger.warn(`⚠️ Falha ao baixar/converter imagem do produto (${imgDownloadErr.message}). Prosseguindo com fallback de texto.`);
+        }
       }
 
       let successCount = 0;
       const errors = [];
       for (let i = 0; i < destinations.length; i++) {
         const dest = destinations[i];
-        
+
         // Pausa preventiva de 2 segundos entre envios em destinos múltiplos para estabilidade do socket
         if (i > 0) {
           await new Promise(r => setTimeout(r, 2000));
@@ -1106,36 +1106,36 @@ class WhatsappPublisher {
         try {
           let sent = false;
           if (imageBuffer) {
-              try {
-                  await promiseTimeout(
-                      this.sock.sendMessage(dest.id, {
-                          image: imageBuffer,
-                          caption: item.formatted_message,
-                          mimetype: 'image/jpeg'
-                      }),
-                      35000,
-                      `Timeout ao enviar imagem para [${dest.type}] "${dest.name}"`
-                  );
-                  sent = true;
-              } catch (sendImgErr) {
-                  logger.warn(`⚠️ Falha ao enviar imagem para [${dest.type}] "${dest.name}" (${sendImgErr.message}). Prosseguindo com fallback de texto.`);
-              }
+            try {
+              await promiseTimeout(
+                this.sock.sendMessage(dest.id, {
+                  image: imageBuffer,
+                  caption: item.formatted_message,
+                  mimetype: 'image/jpeg'
+                }),
+                35000,
+                `Timeout ao enviar imagem para [${dest.type}] "${dest.name}"`
+              );
+              sent = true;
+            } catch (sendImgErr) {
+              logger.warn(`⚠️ Falha ao enviar imagem para [${dest.type}] "${dest.name}" (${sendImgErr.message}). Prosseguindo com fallback de texto.`);
+            }
           }
 
           if (!sent) {
-              await promiseTimeout(
-                  this.sock.sendMessage(dest.id, {
-                      text: item.formatted_message
-                  }),
-                  25000,
-                  `Timeout ao enviar texto para [${dest.type}] "${dest.name}"`
-              );
-              sent = true;
+            await promiseTimeout(
+              this.sock.sendMessage(dest.id, {
+                text: item.formatted_message
+              }),
+              25000,
+              `Timeout ao enviar texto para [${dest.type}] "${dest.name}"`
+            );
+            sent = true;
           }
 
           if (sent) {
-              successCount++;
-              this.addLog(`✅ Publicado com sucesso em [${dest.type.toUpperCase()}] "${dest.name}"`);
+            successCount++;
+            this.addLog(`✅ Publicado com sucesso em [${dest.type.toUpperCase()}] "${dest.name}"`);
           }
         } catch (destErr) {
           logger.error(`❌ Erro ao publicar item ${item.id} para [${dest.type}] "${dest.name}":`, destErr.message || destErr);
@@ -1157,7 +1157,7 @@ class WhatsappPublisher {
     } catch (error) {
       logger.error('❌ Erro geral ao publicar mensagem no WhatsApp:', error.message || error);
       if (error.message?.includes('Timeout') || error.message?.includes('closed') || error.message?.includes('not open')) {
-          this.handleTimeoutOrConnectionIssue();
+        this.handleTimeoutOrConnectionIssue();
       }
       return false;
     }
@@ -1171,12 +1171,12 @@ const publisherInstance = new WhatsappPublisher();
 // cujas chaves não pertencem à sessão ativa do bot. Isso é 100% inofensivo para envio de ofertas.
 // Suprimimos apenas o spam visual no log sem nunca desconectar ou resetar a sessão ativa.
 const origConsoleError = console.error;
-console.error = function(...args) {
-    const fullText = args.map(a => String(a?.stack || a)).join(' ');
-    if (fullText.includes('Bad MAC Error') || fullText.includes('Failed to decrypt message')) {
-        return; // suprime o spam no console sem afetar o fluxo do bot
-    }
-    origConsoleError.apply(console, args);
+console.error = function (...args) {
+  const fullText = args.map(a => String(a?.stack || a)).join(' ');
+  if (fullText.includes('Bad MAC Error') || fullText.includes('Failed to decrypt message')) {
+    return; // suprime o spam no console sem afetar o fluxo do bot
+  }
+  origConsoleError.apply(console, args);
 };
 
 module.exports = publisherInstance;

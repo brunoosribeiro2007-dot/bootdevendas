@@ -4,6 +4,8 @@ const repository = require('../database/repository');
 const logger = require('../config/logger');
 const { captureTask } = require('../jobs/capture.job');
 const { publishTask } = require('../jobs/publisher.job');
+const cookieRefreshJob = require('../jobs/cookieRefresh.job');
+const { getCookieStatus } = require('../services/cookieRefresh.service');
 const couponFetcher = require('../services/couponFetcher.service');
 const whatsappPublisher = require('../publishers/whatsapp.publisher');
 const promoParser = require('../services/promoParser.service');
@@ -443,6 +445,95 @@ router.get('/cookies', async (req, res) => {
   </script>
 </body>
 </html>`);
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// ENDPOINTS DE GESTÃO DE COOKIES ML AUTOMATIZADOS
+// ──────────────────────────────────────────────────────────────────────────────
+
+// Obter status detalhado dos cookies e job de renovação
+router.get('/cookies/status', async (req, res) => {
+  try {
+    const status = getCookieStatus();
+    const jobStatus = cookieRefreshJob.getJobStatus();
+
+    return res.json({
+      success: true,
+      cookies: {
+        path: status.path,
+        valid: status.valid,
+        exists: status.exists,
+        timeUntilExpiry: status.timeUntilExpiry,
+        needsRefresh: status.needsRefresh,
+        criticalCookies: status.criticalCookies
+      },
+      autoRefreshJob: {
+        active: jobStatus.active,
+        intervalHours: jobStatus.intervalHours,
+        nextRefresh: jobStatus.nextRefresh
+      }
+    });
+  } catch (err) {
+    logger.error('Erro ao obter status de cookies:', err);
+    return res.status(500).json({ error: 'Erro ao consultar status de cookies.' });
+  }
+});
+
+// Forçar renovação automática de cookies (requer login admin)
+router.post('/cookies/refresh', async (req, res) => {
+  try {
+    logger.info('Solicitação de renovação forçada de cookies recebida.');
+
+    const result = await cookieRefreshJob.forceRefresh();
+
+    if (result.success) {
+      return res.json({
+        success: true,
+        message: result.message,
+        cookies: getCookieStatus()
+      });
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: result.message
+      });
+    }
+  } catch (err) {
+    logger.error('Erro na renovação forçada de cookies:', err);
+    return res.status(500).json({ error: 'Erro interno ao renovar cookies.' });
+  }
+});
+
+// Iniciar ou reconfigurar job de renovação automática
+router.post('/cookies/auto-refresh', async (req, res) => {
+  try {
+    const { enabled, intervalHours } = req.body || {};
+
+    const config = {
+      enabled: enabled !== undefined ? enabled : true,
+      cronExpression: intervalHours ? `0 */${intervalHours} * * * *` : undefined
+    };
+
+    if (config.enabled) {
+      cookieRefreshJob.startCookieRefreshJob({
+        enabled: config.enabled,
+        cronExpression: config.cronExpression
+      });
+      logger.info(`Job de renovação automática de cookies ${config.enabled ? 'ativado' : 'desativado'}`);
+    } else {
+      cookieRefreshJob.stopCookieRefreshJob();
+      logger.info('Job de renovação automática de cookies desativado');
+    }
+
+    return res.json({
+      success: true,
+      message: `Job de renovação automática ${config.enabled ? 'ativado' : 'desativado'}`,
+      jobStatus: cookieRefreshJob.getJobStatus()
+    });
+  } catch (err) {
+    logger.error('Erro ao configurar auto-refresh:', err);
+    return res.status(500).json({ error: 'Erro ao configurar renovação automática.' });
+  }
 });
 
 module.exports = router;
