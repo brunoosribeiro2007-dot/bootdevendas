@@ -108,6 +108,26 @@ const isTransientPgError = (pgErr) => {
         msg.includes('timeout');
 };
 
+const sanitizeSqliteParams = (params = []) => {
+    if (!Array.isArray(params)) return params;
+    return params.map((val) => {
+        if (val === undefined || val === null) return null;
+        if (typeof val === 'boolean') return val ? 1 : 0;
+        if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+        if (typeof val === 'string' || typeof val === 'bigint' || Buffer.isBuffer(val)) return val;
+        if (val instanceof Date) return val.toISOString();
+        if (typeof val === 'object') {
+            if (typeof val.code === 'string') return val.code;
+            try {
+                return JSON.stringify(val);
+            } catch (_) {
+                return String(val);
+            }
+        }
+        return String(val);
+    });
+};
+
 // Adaptador unificado — mesma interface para Postgres e SQLite
 const db = {
     run: async (query, params = []) => {
@@ -125,7 +145,7 @@ const db = {
                         initSqlite();
                         runSqliteDDL();
                         const stmt = getSqliteDb().prepare(query);
-                        const result = stmt.run(params);
+                        const result = stmt.run(sanitizeSqliteParams(params));
                         return { rowCount: result.changes };
                     }
                     throw pgErr;
@@ -133,7 +153,7 @@ const db = {
             } else {
                 ensureSqliteDDL();
                 const stmt = getSqliteDb().prepare(query);
-                const result = stmt.run(params); 
+                const result = stmt.run(sanitizeSqliteParams(params));
                 return { rowCount: result.changes };
             }
         } catch (err) {
@@ -156,14 +176,14 @@ const db = {
                         initSqlite();
                         runSqliteDDL();
                         const stmt = getSqliteDb().prepare(query);
-                        return stmt.get(params);
+                        return stmt.get(sanitizeSqliteParams(params));
                     }
                     throw pgErr;
                 }
             } else {
                 ensureSqliteDDL();
                 const stmt = getSqliteDb().prepare(query);
-                return stmt.get(params);
+                return stmt.get(sanitizeSqliteParams(params));
             }
         } catch (err) {
             logger.error(`❌ Erro no Banco (GET): ${err.message}`, { query, params });
@@ -185,14 +205,14 @@ const db = {
                         initSqlite();
                         runSqliteDDL();
                         const stmt = getSqliteDb().prepare(query);
-                        return stmt.all(params);
+                        return stmt.all(sanitizeSqliteParams(params));
                     }
                     throw pgErr;
                 }
             } else {
                 ensureSqliteDDL();
                 const stmt = getSqliteDb().prepare(query);
-                return stmt.all(params);
+                return stmt.all(sanitizeSqliteParams(params));
             }
         } catch (err) {
             logger.error(`❌ Erro no Banco (ALL): ${err.message}`, { query, params });

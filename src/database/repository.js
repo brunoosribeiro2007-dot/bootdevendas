@@ -159,20 +159,24 @@ const saveProduct = async (product) => {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (id) DO NOTHING
         `;
+        const safeNum = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : null);
+        const safeCoupon = typeof product.coupon === 'object' && product.coupon !== null
+            ? String(product.coupon.code || '')
+            : String(product.coupon || '');
         const res = await db.run(query, [
-            product.id,
-            product.title,
-            product.price,
-            product.link,
+            String(product.id),
+            String(product.title || ''),
+            safeNum(product.price) ?? 0,
+            String(product.link || ''),
             originalLink || null,
-            product.imageUrl,
-            product.description,
-            product.coupon || '',
-            product.oldPrice !== undefined ? product.oldPrice : null,
-            product.discountPercent !== undefined ? product.discountPercent : null,
-            product.rating !== undefined ? product.rating : null,
-            product.reviewsCount !== undefined ? product.reviewsCount : null,
-            product.qualityScore !== undefined ? product.qualityScore : null
+            product.imageUrl || product.image_url || null,
+            product.description != null ? String(product.description) : '',
+            safeCoupon,
+            safeNum(product.oldPrice ?? product.old_price),
+            safeNum(product.discountPercent ?? product.discount_percent),
+            safeNum(product.rating),
+            safeNum(product.reviewsCount ?? product.reviews_count),
+            safeNum(product.qualityScore ?? product.quality_score)
         ]);
         return res.rowCount;
     } catch (err) {
