@@ -143,24 +143,48 @@ function detectCouponCategory(text) {
     return 'eletro';
   }
   // Casa / Decoração / Móveis
-  if (/casa|m[oó]veis|decora|cozinha|cama|mesa|banho|colch[aã]o|sala|quarto|ilumina/i.test(t)) {
+  if (/\bcasa\b|m[oó]veis|decora|cozinha|cama|mesa|banho|colch[aã]o|sala|quarto|ilumina|jardim/i.test(t)) {
     return 'casa';
   }
-  // Informática / Tecnologia / Celulares
-  if (/inform[aá]tica|computador|notebook|celular|smartphone|tablet|tecnologia|gamer/i.test(t)) {
+  // Informática / Tecnologia / Eletrônicos / Games
+  if (/inform[aá]tica|eletr[oô]nic|computador|notebook|celular|smartphone|tablet|tecnologia|gamer|games?|consoles?|hardware|perif[eé]ric|smart\s*tv|\b[aá]udio\b/i.test(t)) {
     return 'tech';
   }
   // Moda / Calçados
-  if (/moda|roupas?|cal[cç]ados?|vestu[aá]rio|t[eê]nis/i.test(t)) {
+  if (/\bmoda\b|roupas?|cal[cç]ados?|vestu[aá]rio|t[eê]nis|\blook\b/i.test(t)) {
     return 'moda';
   }
   // Beleza / Cuidados
-  if (/beleza|perfumaria|cosm[eé]tico|cabelo/i.test(t)) {
+  if (/beleza|perfumaria|cosm[eé]tico|cabelo|pele|maquiagem/i.test(t)) {
     return 'beleza';
   }
   // Automotivo
-  if (/auto|ve[ií]culo|moto|pe[cç]as/i.test(t)) {
+  if (/automotivo|\bauto\b|ve[ií]culo|moto|pe[cç]as|garagem|pneu/i.test(t)) {
     return 'auto';
+  }
+  // Brinquedos / Infantil / Bebês
+  if (/brinqued|infantil|beb[eê]s?/i.test(t)) {
+    return 'brinquedos';
+  }
+  // Ferramentas / Construção
+  if (/ferrament|constru[çc][aã]o|oficina|ind[uú]stria/i.test(t)) {
+    return 'ferramentas';
+  }
+  // Saúde / Suplementos / Esportes
+  if (/sa[uú]de|suplement|farm[aá]cia|bem-?estar|fitness|esport/i.test(t)) {
+    return 'saude_esporte';
+  }
+  // Pet Shop
+  if (/\bpet\b|cachorro|gato|ra[çc][aã]o/i.test(t)) {
+    return 'pet';
+  }
+  // Supermercado / Alimentos / Bebidas
+  if (/supermercado|alimentos|bebidas|mercado/i.test(t) && !/mercado\s+livre/i.test(t)) {
+    return 'mercado';
+  }
+  // Cupons restritos a lista fechada ("em selecionados") — não são universais
+  if (/em\s+selecionad|produtos?\s+selecionad|itens?\s+selecionad/i.test(t)) {
+    return 'selecionados';
   }
 
   return null;
@@ -175,14 +199,17 @@ function detectProductCategory(title) {
   if (!title || typeof title !== 'string') return null;
   const t = title.toLowerCase();
 
-  if (/geladeira|refrigerador|fog[aã]o|micro-?ondas|cooktop|lavadora|m[aá]quina de lavar|lava e seca|ar-condicionado|climatizador|ventilador|aspirador|air\s*fryer|fritadeira|liquidificador|batedeira|cafeteira|sanduicheira|mixer|eletro/i.test(t)) {
+  if (/geladeira|refrigerador|freezer|fog[aã]o|forno|micro-?ondas|cooktop|lavadora|m[aá]quina de lavar|lava e seca|ar-condicionado|climatizador|ventilador|aspirador|air\s*fryer|fritadeira|liquidificador|batedeira|cafeteira|sanduicheira|mixer|purificador|chaleira|torradeira|ferro de passar|depurador|coifa|eletro/i.test(t)) {
     return 'eletro';
   }
-  if (/guarda-roupa|cama|mesa|cadeira|sof[aá]|sofa|colch[aã]o|travesseiro|arm[aá]rio|estante|rack|painel|cortina|tapete|decora|panela|jogo de panelas|faqueiro|edredom|len[cç]ol|toalha|cozinha|casa|banho/i.test(t)) {
+  if (/guarda-roupa|cama|mesa|cadeira|escrivaninha|sof[aá]|sofa|colch[aã]o|travesseiro|arm[aá]rio|estante|rack|painel|cortina|tapete|decora|panela|jogo de panelas|faqueiro|edredom|len[cç]ol|toalha|cozinha|casa|banho|chuveiro|torneira/i.test(t)) {
     return 'casa';
   }
-  if (/celular|smartphone|iphone|galaxy|xiaomi|notebook|computador|pc|tablet|ipad|monitor|teclado|mouse|headset|fone de ouvido|impressora/i.test(t)) {
+  if (/celular|smartphone|iphone|galaxy|xiaomi|notebook|computador|\bpc\b|tablet|ipad|monitor|teclado|mouse|headset|fone|earbud|impressora|placa de v[ií]deo|rtx|gtx|radeon|rx\s*\d|processador|ryzen|core i\d|placa-?m[aã]e|ssd|nvme|mem[oó]ria ram|ddr[45]|gabinete|water cooler|fonte \d+w|playstation|ps5|ps4|xbox|nintendo|switch|console|controle|joystick|smart\s*tv|televis[aã]o|projetor|caixa de som|soundbar|c[aâ]mera|webcam|microfone|roteador|alexa|echo|kindle|smartwatch/i.test(t)) {
     return 'tech';
+  }
+  if (/furadeira|parafusadeira|serra|esmerilhadeira|lixadeira|martelete|ferramenta/i.test(t)) {
+    return 'ferramentas';
   }
   if (/t[eê]nis|sapato|sand[aá]lia|bota|camisa|camiseta|cal[cç]a|jaqueta|casaco|bermuda|vestido|bolsa|mochila/i.test(t)) {
     return 'moda';
@@ -767,6 +794,11 @@ async function findBestCouponForProduct(product) {
     }
 
     // Regra de categoria / elegibilidade
+    // Rejeita cupons de lista fechada ("em selecionados") na associação automática para evitar erro no checkout
+    if (c.category === 'selecionados') {
+      return false;
+    }
+
     if (c.category && c.category !== 'geral') {
       // Se o cupom for restrito a uma categoria e identificamos a categoria do produto
       if (productCategory && c.category !== productCategory) {
@@ -808,7 +840,11 @@ async function findBestCouponForProduct(product) {
       }
     }
 
-    const isCategorySpecific = (c.category && c.category === productCategory) ? 1 : 0;
+    const isCategorySpecific = (c.category && productCategory && (
+      c.category === productCategory ||
+      (c.category === 'casa' && productCategory === 'eletro') ||
+      (c.category === 'eletro' && productCategory === 'casa')
+    )) ? 1 : 0;
     const minAmount = c.minAmount || c.min_amount || 0;
 
     return {
@@ -820,15 +856,15 @@ async function findBestCouponForProduct(product) {
   });
 
   // Ordena pelo melhor benefício:
-  // 1) Maior economia em R$
-  // 2) Cupom de categoria específica antes de cupom genérico
+  // 1) Cupom da categoria específica do produto tem prioridade sobre cupom genérico
+  // 2) Maior economia em R$
   // 3) Menor valor de compra mínima
   scoredCoupons.sort((a, b) => {
-    if (b.savings !== a.savings) {
-      return b.savings - a.savings;
-    }
     if (b.isCategorySpecific !== a.isCategorySpecific) {
       return b.isCategorySpecific - a.isCategorySpecific;
+    }
+    if (b.savings !== a.savings) {
+      return b.savings - a.savings;
     }
     return a.minAmount - b.minAmount;
   });
