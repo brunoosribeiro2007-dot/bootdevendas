@@ -92,7 +92,7 @@ class GamerCopywriterService {
   extractFinancialDetails(product) {
     const price = Number(product.price) || 0;
     const oldPrice = Number(product.old_price || product.oldPrice) || 0;
-    
+
     // Cálculo do desconto real
     let discountPercent = product.discount_percent || product.discountPercent;
     if (!discountPercent && oldPrice > price && price > 0) {
@@ -209,7 +209,14 @@ class GamerCopywriterService {
     if (!product.coupon && !product.couponDetails) {
       try {
         const couponFetcher = require('./couponFetcher.service');
-        await couponFetcher.resolveCouponForProduct(product);
+        const resolved = await couponFetcher.resolveCouponForProduct(product);
+        if (resolved && resolved.code) {
+          product.coupon = resolved.code;
+          product.couponDetails = {
+            code: resolved.code,
+            description: resolved.rule || resolved.description || ''
+          };
+        }
       } catch (e) {
         logger.debug(`[GamerCopywriter] Erro ao resolver cupom: ${e.message}`);
       }
@@ -283,7 +290,14 @@ class GamerCopywriterService {
     if (!product.coupon && !product.couponDetails) {
       try {
         const couponFetcher = require('./couponFetcher.service');
-        await couponFetcher.resolveCouponForProduct(product);
+        const resolved = await couponFetcher.resolveCouponForProduct(product);
+        if (resolved && resolved.code) {
+          product.coupon = resolved.code;
+          product.couponDetails = {
+            code: resolved.code,
+            description: resolved.rule || resolved.description || ''
+          };
+        }
       } catch (e) {
         logger.debug(`[GamerCopywriter] Erro ao resolver cupom: ${e.message}`);
       }

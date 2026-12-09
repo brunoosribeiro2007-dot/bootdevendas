@@ -106,4 +106,52 @@ describe('CouponFetcher Service & Daily Expiration', () => {
     expect(couponFetcher.isValidRealCouponCode('TECH10')).toBe(true);
     expect(couponFetcher.isValidRealCouponCode('VEMPROAPP')).toBe(true);
   });
+
+  test('parsePromobitNextData deve extrair cupons aprovados e vigentes do Mercado Livre', () => {
+    const futureDate = new Date(Date.now() + 86400000).toISOString();
+    const pastDate = new Date(Date.now() - 86400000).toISOString();
+    const nextData = {
+      props: {
+        pageProps: {
+          coupons: [
+            {
+              couponId: 1,
+              couponCode: 'MELI12',
+              couponDiscount: '12% OFF',
+              couponTitle: '12% OFF em Casa e Cozinha',
+              couponInstructions: 'Válido acima de R$ 99.',
+              couponStatusName: 'APPROVED',
+              storeSlug: 'mercado-livre',
+              couponUntil: futureDate
+            },
+            {
+              couponId: 2,
+              couponCode: 'EXPIRADO10',
+              couponDiscount: '10% OFF',
+              couponStatusName: 'APPROVED',
+              storeSlug: 'mercado-livre',
+              couponUntil: pastDate
+            },
+            {
+              couponId: 3,
+              couponCode: 'OUTRALOJA15',
+              couponDiscount: '15% OFF',
+              couponStatusName: 'APPROVED',
+              storeSlug: 'amazon',
+              couponUntil: futureDate
+            }
+          ]
+        }
+      }
+    };
+    const html = `<html><body><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(nextData)}</script></body></html>`;
+    const parsed = couponFetcher.parsePromobitNextData(html);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].code).toBe('MELI12');
+    expect(parsed[0].discountValue).toBe(12);
+    expect(parsed[0].discountType).toBe('percentage');
+    expect(parsed[0].minAmount).toBe(99);
+    expect(parsed[0].category).toBe('casa');
+    expect(parsed[0].source).toBe('promobit_ml');
+  });
 });

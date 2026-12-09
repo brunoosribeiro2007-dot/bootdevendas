@@ -99,18 +99,28 @@ function getTodayDateStr() {
  */
 function getAuthCookies() {
   let cookieHeader = null;
-  const cookiesPath = env.mlCookiesPath || path.resolve(process.cwd(), '.ml_cookies.json');
-  if (fs.existsSync(cookiesPath)) {
-    try {
-      const cookies = JSON.parse(fs.readFileSync(cookiesPath, 'utf8'));
-      cookieHeader = cookies.map(c => `${c.name}=${c.value}`).join('; ');
-    } catch (e) {
-      logger.warn('[CouponFetcher] Falha ao ler .ml_cookies.json: ' + e.message);
-    }
+
+  // Prioriza cookies atualizados via painel / variável de ambiente
+  if (env.mlCookieString && env.mlCookieString.trim()) {
+    cookieHeader = env.mlCookieString.trim();
   }
 
   if (!cookieHeader) {
-    cookieHeader = env.mlCookieString;
+    const cookiesPath = env.mlCookiesPath || path.resolve(process.cwd(), '.ml_cookies.json');
+    if (fs.existsSync(cookiesPath)) {
+      try {
+        const rawCookies = JSON.parse(fs.readFileSync(cookiesPath, 'utf8'));
+        const nowSec = Date.now() / 1000;
+        const validCookies = Array.isArray(rawCookies)
+          ? rawCookies.filter(c => c && c.name && c.value && (!c.expirationDate || c.expirationDate > nowSec))
+          : [];
+        if (validCookies.length > 0) {
+          cookieHeader = validCookies.map(c => `${c.name}=${c.value}`).join('; ');
+        }
+      } catch (e) {
+        logger.warn('[CouponFetcher] Falha ao ler .ml_cookies.json: ' + e.message);
+      }
+    }
   }
 
   if (cookieHeader) {
@@ -474,6 +484,127 @@ async function fetchFromHtml() {
 }
 
 /**
+ * Extrai cupons vigentes do Mercado Livre a partir de agregadores públicos confiáveis
+ * (ex: Promobit __NEXT_DATA__), usado como fonte complementar quando /cupons exige login.
+ */
+function parsePromobitNextData(html) {
+  const found = [];
+  if (!html || typeof html !== 'string') return found;
+
+  try {
+    const $ = cheerio.load(html);
+    const nextDataStr = $('#__NEXT_DATA__').text();
+    if (!nextDataStr) return found;
+
+    const data = JSON.parse(nextDataStr);
+    const rawItems = [];
+    const seenIds = new Set();
+
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        for (const item of node) walk(item);
+        return;
+      }
+      if (typeof node.couponCode === 'string' && node.couponCode.trim()) {
+        const idKey = node.couponId || node.couponCode;
+        if (!seenIds.has(idKey)) {
+          seenIds.add(idKey);
+          rawItems.push(node);
+        }
+        return;
+      }
+      for (const k of Object.keys(node)) {
+        walk(node[k]);
+      }
+    };
+
+    walk(data);
+    const nowMs = Date.now();
+
+    for (const item of rawItems) {
+      if (item.storeSlug && item.storeSlug !== 'mercado-livre') continue;
+      if (item.couponStatusName && item.couponStatusName !== 'APPROVED') continue;
+
+      if (item.couponUntil) {
+        const untilMs = Date.parse(item.couponUntil);
+        if (!Number.isNaN(untilMs) && untilMs < nowMs) continue;
+      }
+
+      const code = String(item.couponCode).trim().toUpperCase();
+      if (!isValidRealCouponCode(code)) continue;
+      if (found.some(c => c.code === code)) continue;
+
+      const discountText = String(item.couponDiscount || item.couponDiscountShort || item.couponDiscountValue || '').trim();
+      const instructions = String(item.couponInstructions || '').trim();
+      const title = String(item.couponTitle || '').trim();
+      const combinedText = `${discountText} ${title} ${instructions}`;
+
+      let discountValue = null;
+      let discountType = 'unknown';
+      const percentMatch = combinedText.match(/(\d+)\s*%/i);
+      const fixedMatch = combinedText.match(/R\$\s*([\d,.]+)\s*(?:OFF|de desconto)/i);
+
+      if (percentMatch) {
+        discountValue = parseInt(percentMatch[1], 10);
+        discountType = 'percentage';
+      } else if (fixedMatch) {
+        discountValue = parseFloat(fixedMatch[1].replace(/\./g, '').replace(',', '.'));
+        discountType = 'fixed';
+      }
+
+      let minAmount = 0;
+      const minMatch = combinedText.match(/(?:compra m[ií]nima|acima de|a partir de|m[ií]nimo de)\s*(?:de)?\s*R\$\s*([\d,.]+)/i);
+      if (minMatch) {
+        const parsedMin = parseFloat(minMatch[1].replace(/\./g, '').replace(',', '.'));
+        if (Number.isFinite(parsedMin)) minAmount = parsedMin;
+      }
+
+      let rule = discountText || title || `Cupom ${code}`;
+      if (minAmount > 0 && !/R\$\s*[\d,.]+/i.test(rule)) {
+        rule = `${rule} acima de R$ ${minAmount}`;
+      }
+
+      const category = detectCouponCategory(`${title} ${instructions}`);
+
+      found.push(createCouponObject({
+        code,
+        description: title || rule,
+        rule,
+        category,
+        minAmount,
+        discountValue,
+        discountType,
+        source: 'promobit_ml'
+      }));
+    }
+  } catch (err) {
+    logger.debug(`[CouponFetcher] Erro ao parsear cupons Promobit: ${err.message}`);
+  }
+
+  return found;
+}
+
+async function fetchFromPublicAggregators() {
+  try {
+    const res = await axios.get('https://www.promobit.com.br/cupons/loja/mercado-livre/', {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9'
+      },
+      timeout: 10000,
+      validateStatus: (status) => status >= 200 && status < 400
+    });
+
+    return parsePromobitNextData(res.data);
+  } catch (e) {
+    logger.debug(`[CouponFetcher] Agregador público indisponível: ${e.message}`);
+    return [];
+  }
+}
+
+/**
  * Orquestra o ciclo de coleta diária de cupons:
  * 1. Dispara scrapers e APIs em paralelo.
  * 2. Salva e atualiza os cupons capturados no Banco de Dados.
@@ -500,9 +631,10 @@ async function fetchDailyCoupons(forceRefresh = false) {
       await repository.deactivateExpiredCoupons(24);
     } catch (_) {}
 
-    const [apiResults, htmlResults] = await Promise.allSettled([
+    const [apiResults, htmlResults, aggregatorResults] = await Promise.allSettled([
       fetchFromApi(),
-      fetchFromHtml()
+      fetchFromHtml(),
+      fetchFromPublicAggregators()
     ]);
 
     const collected = [];
@@ -511,6 +643,9 @@ async function fetchDailyCoupons(forceRefresh = false) {
     }
     if (htmlResults.status === 'fulfilled' && Array.isArray(htmlResults.value)) {
       collected.push(...htmlResults.value);
+    }
+    if (aggregatorResults.status === 'fulfilled' && Array.isArray(aggregatorResults.value)) {
+      collected.push(...aggregatorResults.value);
     }
 
     // Deduplica por código
@@ -945,5 +1080,6 @@ module.exports = {
   extractCouponCode,
   isValidRealCouponCode,
   createCouponObject,
+  parsePromobitNextData,
   getCacheInfo
 };

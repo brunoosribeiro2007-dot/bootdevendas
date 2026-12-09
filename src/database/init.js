@@ -434,7 +434,6 @@ const runInitializeDB = async () => {
             const cleanupCouponsQuery = `
                 DELETE FROM coupons 
                 WHERE code IN ('COM', 'SEM', 'PARA', 'PRA', 'POR', 'DE', 'DO', 'DA', 'DOS', 'DAS', 'OFF', 'DESCONTO', 'CUPOM', 'FRETE', 'REAIS', 'GRATIS', 'PRODUTO', 'OFERTA', 'CASA15', 'VALE20', 'ELETRO50', 'TECH10', 'UPGRADE20', 'APP10', 'VEMPROAPP') 
-                   OR source = 'ml_cupons_page'
                    OR LENGTH(code) < 3;
             `;
             const cleanupProductsQuery = `

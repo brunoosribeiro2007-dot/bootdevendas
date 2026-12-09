@@ -1592,8 +1592,9 @@
           el('daily-coupon-count').textContent = String(coupons.length);
           renderActiveCouponBadge(data.activeCoupon);
 
-          if (data.cacheInfo && data.cacheInfo.lastFetch) {
-            el('daily-coupon-cache-info').textContent = `Atualizado: ${new Date(data.cacheInfo.lastFetch).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+          const lastSync = data.cacheInfo && (data.cacheInfo.lastUpdate || data.cacheInfo.lastFetch);
+          if (lastSync) {
+            el('daily-coupon-cache-info').textContent = `${coupons.length} cupom(ns) · Atualizado às ${new Date(lastSync).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
           } else {
             el('daily-coupon-cache-info').textContent = `${coupons.length} cupom(ns) disponível(is) hoje`;
           }
@@ -1672,12 +1673,14 @@
         }
       }
 
-      async function setActiveCoupon(couponCode) {
+      async function setActiveCoupon(couponCode, rule = '') {
         try {
+          const payload = { coupon: couponCode || null };
+          if (rule && rule.trim()) payload.rule = rule.trim();
           const res = await fetch('/api/coupons/active', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({ coupon: couponCode || null })
+            body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (!res.ok) {
@@ -1807,12 +1810,13 @@
 
       el('btn-activate-coupon').addEventListener('click', () => {
         const code = el('input-custom-coupon').value.trim().toUpperCase();
+        const rule = el('input-custom-rule').value.trim();
         if (!code || code.length < 3) {
           el('coupon-form-error').textContent = 'Digite um código de cupom válido antes de ativar.';
           return;
         }
         el('coupon-form-error').textContent = '';
-        setActiveCoupon(code);
+        setActiveCoupon(code, rule);
       });
 
       el('btn-save-coupon').addEventListener('click', async () => {
