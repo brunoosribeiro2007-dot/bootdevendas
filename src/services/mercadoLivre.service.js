@@ -152,8 +152,8 @@ const isRealProduct = (product, cardText = '') => {
 const optimizeImageUrl = (imageUrl) => {
     if (!imageUrl || typeof imageUrl !== 'string') return imageUrl;
 
-    // Ignora imagens placeholder ou vazias
-    if (!imageUrl || imageUrl.includes('pixel.gif') || imageUrl.length < 10) return null;
+    // Ignora imagens placeholder ou URLs muito curtos (retorna original para não quebrar fallback)
+    if (imageUrl.includes('pixel.gif') || imageUrl.length < 10) return imageUrl;
 
     // Padrões de imagem do ML com qualidade padrão (H, M, etc.)
     // Substitui por -F.webp (alta definição)
@@ -647,7 +647,7 @@ const parseProducts = async (html, searchTerm, isProxy = false) => {
     // 🔍 Busca cupons em paralelo para os produtos encontrados
     if (sortedProducts.length > 0) {
         try {
-            const couponFetcher = require('./couponFetcher');
+            const couponFetcher = require('./couponFetcher.service');
             await Promise.all(sortedProducts.map(async (product) => {
                 try {
                     const coupon = await couponFetcher.resolveCouponForProduct(product);
