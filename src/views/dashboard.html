@@ -1430,7 +1430,7 @@
           nameBox.innerHTML = `<span class="dest-pill"><span>${escapeHtml(destination.name || 'Não definido')}</span></span>`;
         }
 
-        const totalDest = items.length;
+        const totalDest = list.length;
         idEl.textContent = destination.id
           ? (totalDest > 1 ? `${totalDest} destinos sincronizados` : 'Destino sincronizado')
           : 'Aguardando sincronização';
@@ -1568,11 +1568,11 @@
             waSub.textContent = data.initStatus || 'Reconectando cliente';
           }
 
-          updatePortoVelhoWindow(data.publishStartTime, data.publishEndTime);
-          renderDestinations(data.destination);
-          renderConnectionBody(data);
-          renderMlAuth(data.mlAuth);
-          renderLogs(data.logs);
+          try { updatePortoVelhoWindow(data.publishStartTime, data.publishEndTime); } catch (_) {}
+          try { renderDestinations(data.destination); } catch (_) {}
+          try { renderConnectionBody(data); } catch (_) {}
+          try { renderMlAuth(data.mlAuth); } catch (_) {}
+          try { renderLogs(data.logs); } catch (_) {}
         } catch (err) {
           // Erro transitório de rede durante polling
         } finally {
